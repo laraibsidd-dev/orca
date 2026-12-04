@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { approvalDeclineOptionId } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-decline'
 import { isPlanApprovalSubject } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
@@ -33,6 +34,13 @@ export function useNativeChatApprovalDeclineWords(
   reply: NativeChatApprovalDeclineReply | undefined
 ): NativeChatApprovalDeclineWords | undefined {
   const t = useTranslate()
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
   const [words, setWords] = useNativeChatViewState<{ itemId: string; text: string } | null>(
     'decline-words',
     null
@@ -69,15 +77,17 @@ export function useNativeChatApprovalDeclineWords(
       const text = value.trim()
       // Cleared first: the request can leave the list before its answer returns.
       setWords(null)
-      // Refused (answered elsewhere meanwhile): the words return to the card while it's open.
-      const refused = (): void => setWords((current) => current ?? { itemId, text: value })
+      const toComposer = (): void =>
+        void appendNativeChatDraftCache(structuredAgentSessionDraftScopeKey(reply.sessionId), value)
+      // Refused or unconfirmed: the words return to the card, or to the composer once it closed.
+      const refused = (): void =>
+        open.current ? setWords((current) => current ?? { itemId, text: value }) : toComposer()
       const feedback = body.declineFeedback ? text : undefined
       void respond(prompt, { kind: 'option', optionId, feedback }).then(async (result) => {
         if (result === null) {
           refused()
         } else if (feedback === undefined && (await reply.send(text, [])) === false) {
-          // Declined but not sent: the words wait in the chat's composer.
-          appendNativeChatDraftCache(structuredAgentSessionDraftScopeKey(reply.sessionId), value)
+          toComposer()
         }
       }, refused)
     }

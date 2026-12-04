@@ -290,7 +290,7 @@ export function useMobileStructuredAgentSession(
       requestCancel(prompt ?? linked.promptIdentity),
     receipts,
     actionablePromptIds: state.actionablePromptIds,
-    permission: projectStructuredPermission(approvalPrompt, agent),
+    permission: projectStructuredPermission(approvalPrompt, args.appendComposerText && agent),
     question: projectStructuredQuestion(questionPrompt),
     ...promptResponses,
     queued,

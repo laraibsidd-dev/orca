@@ -31,8 +31,8 @@ export function useMobileNativeChatPermissionDeclineWords(
     ? t('chat.permission.sendAndKeepPlanning', 'Send and keep planning')
     : t('chat.permission.denyAndSend', 'Deny and send')
   const send = (option: string): void => {
-    setWords('')
     void run(option, async () => {
+      setWords('')
       const accepted = await onRespond(option, words)
       if (!accepted) {
         setWords((current) => current || words)
@@ -50,6 +50,7 @@ export function useMobileNativeChatPermissionDeclineWords(
         style={{ marginTop: spacing.sm }}
         value={words}
         onChangeText={setWords}
+        editable={pending === null}
         maxLength={APPROVAL_DECLINE_WORDS_MAX_LENGTH}
         placeholder={
           plan
