@@ -62,6 +62,7 @@ import { useNativeChatHostSendGate } from '@/components/native-chat/host-access/
 import { useStructuredAgentSessionStartFailureFacts } from '@/components/native-chat/messages/notices/use-structured-agent-session-start-failure-facts'
 import { pendingPromptsAllUnanswerableHere } from '../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
 import { NativeChatHostSetupContext } from '@/components/native-chat/host-access/native-chat-host-setup'
+import { structuredAgentSessionSendSteers } from './queue/structured-agent-session-queue-request'
 import {
   NativeChatWorkerChipHost,
   NativeChatWorkerChipSlot
@@ -180,7 +181,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     fence: controller.fence,
     worktreeId: ownerWorktreeId ?? undefined,
     transportEnabled: provisionalLaunch.transportEnabled,
-    nextSendSteers: controller.isWorking && controller.sendFollowUp?.action === 'steer'
+    nextSendSteers: structuredAgentSessionSendSteers(controller.hostRunsTurn, controller.sendsQueue)
   })
   const transport = useNativeChatStructuredComposerTransport({
     props: activeProps,
