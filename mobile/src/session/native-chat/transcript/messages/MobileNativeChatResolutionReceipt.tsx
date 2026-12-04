@@ -117,7 +117,8 @@ function ApprovalRecord({
   // The first line, marked as cut when the command goes on.
   const preview = lines[0] ? `${lines[0].trim()}${lines.length > 1 ? '…' : ''}` : null
   const sentence = parts.map((part) => part.text).join('')
-  return (
+  const said = body.resolution.feedback
+  const row = (
     <MobileNativeChatEventRow
       icon={<Icon size={14} color={colors.textMuted} strokeWidth={2} />}
       label={preview ? `${sentence} · ${preview}` : sentence}
@@ -149,6 +150,22 @@ function ApprovalRecord({
       )}
       {preview ? ` · ${preview}` : null}
     </MobileNativeChatEventRow>
+  )
+  if (!said) {
+    return row
+  }
+  // The words sent with the decline, under the line as the person wrote them.
+  return (
+    <View>
+      {row}
+      <Text
+        selectable
+        numberOfLines={6}
+        style={[styles.receipt, styles.answer, scaledType(typography.metaSize, fontScale)]}
+      >
+        {said}
+      </Text>
+    </View>
   )
 }
 

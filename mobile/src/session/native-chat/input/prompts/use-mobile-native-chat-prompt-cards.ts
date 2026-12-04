@@ -14,7 +14,13 @@ export function useMobileNativeChatPromptCards({
   terminal: Parameters<typeof useMobileNativeChatPromptPresentation>[0]
   structured: Pick<
     ReturnType<typeof useMobileStructuredAgentSession>,
-    'permission' | 'question' | 'respondPermission' | 'respondQuestion' | 'cancelPrompt' | 'turnId'
+    | 'permission'
+    | 'question'
+    | 'respondPermission'
+    | 'respondQuestion'
+    | 'cancelPrompt'
+    | 'turnId'
+    | 'handBackDeclineWords'
   > | null
   onSendResolved: () => void
 }): Pick<
@@ -23,6 +29,7 @@ export function useMobileNativeChatPromptCards({
   | 'nativeChatQuestion'
   | 'nativeChatPromptKey'
   | 'handleNativeChatRespondPermission'
+  | 'handBackNativeChatDeclineWords'
   | 'handleNativeChatQuestionAnswer'
   | 'handleNativeChatCancelPrompt'
   | 'collapseNativeChatPrompt'
@@ -65,6 +72,7 @@ export function useMobileNativeChatPromptCards({
     nativeChatQuestion: structured ? structured.question : null,
     nativeChatPromptKey: structured ? null : presentation.occurrenceKey,
     handleNativeChatRespondPermission: structured ? respond : presentation.respondPermission,
+    handBackNativeChatDeclineWords: structured?.handBackDeclineWords,
     handleNativeChatQuestionAnswer: structured?.respondQuestion,
     // A card's X stops its turn; a Pi dialog can open with no turn running, and then nothing can.
     handleNativeChatCancelPrompt: structured?.turnId ? cancel : undefined,

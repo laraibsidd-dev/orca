@@ -44,6 +44,7 @@ export function MobileNativeChatPromptCard({
   collapsedPrompt,
   permission,
   onRespondPermission,
+  onDeclineWordsLeft,
   question,
   onAnswerQuestion,
   notice,
@@ -70,7 +71,10 @@ export function MobileNativeChatPromptCard({
   onCollapsePrompt?: () => void
   collapsedPrompt?: MobileNativeChatCollapsedPrompt | null
   permission?: MobileChatPermission | null
-  onRespondPermission?: (send: string) => Promise<boolean>
+  /** `words`: typed on a structured approval card, sent with its decline. */
+  onRespondPermission?: (send: string, words?: string) => Promise<boolean>
+  /** Words left on an approval card that closed without sending them. */
+  onDeclineWordsLeft?: (words: string) => void
   question?: MobileChatQuestion | null
   onAnswerQuestion?: (text: string, prompt?: MobileChatQuestion['prompt']) => Promise<boolean>
   /** Why the last answer didn't go, shown on the card that sent it. */
@@ -111,8 +115,20 @@ export function MobileNativeChatPromptCard({
         // Re-aimed options stay one occurrence, so an in-flight answer keeps its card locked.
         key={JSON.stringify({ ...permission, options: undefined })}
         permission={permission}
-        onRespond={async (send) => (await onRespondPermission?.(send)) ?? false}
+        onRespond={async (send, words) => (await onRespondPermission?.(send, words)) ?? false}
         onCancel={onCancelPrompt}
+        declineWords={
+          permission.declineWords && onDeclineWordsLeft
+            ? {
+                ...permission.declineWords,
+                onLeft: (words) => {
+                  if (words.trim()) {
+                    onDeclineWordsLeft(words)
+                  }
+                }
+              }
+            : undefined
+        }
         onCollapse={onCollapsePrompt}
         onAnswerInTerminal={onAnswerInTerminal}
         notice={notice}

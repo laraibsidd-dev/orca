@@ -146,7 +146,8 @@ export async function answerWorkerApproval(
     approvalId: params.prompt,
     dispatchId: dispatch.id,
     decision: params.decision,
-    byAgent: access.answeredBy === 'coordinator'
+    byAgent: access.answeredBy === 'coordinator',
+    ...(access.reason ? { reason: access.reason } : {})
   })
   if (!answered.ok) {
     // Answered in the worker's own chat, or gone: say so now, not at the worker's next turn edge.
@@ -162,14 +163,16 @@ export async function answerWorkerApproval(
     }
     throw new OrchestrationError(answered.code, answered.message, { effectsApplied: false })
   }
-  // Chat prompts take no message.
-  const reasonMessage = mailApprovalReason(
-    params,
-    ctx,
-    access,
-    dispatch,
-    answered.prompt.body.displayName ?? answered.prompt.body.title
-  )
+  // A chat prompt that took no words with the answer gets the reason as mail.
+  const reasonMessage = answered.reasonDelivered
+    ? null
+    : mailApprovalReason(
+        params,
+        ctx,
+        access,
+        dispatch,
+        answered.prompt.body.displayName ?? answered.prompt.body.title
+      )
   reportWorkerApprovalClosed(
     db,
     dispatch,
@@ -187,7 +190,8 @@ export async function answerWorkerApproval(
           by: access.answeredBy,
           decision: params.decision,
           reason: access.reason,
-          reasonMailed: reasonMessage !== null
+          reasonMailed: reasonMessage !== null,
+          reasonDelivered: answered.reasonDelivered
         })
       })
     },

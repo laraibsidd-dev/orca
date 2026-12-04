@@ -325,6 +325,7 @@ export function MobileNativeChatOverlayContent({
                       permission={controller.nativeChatPermission}
                       workerApprovals={controller.nativeChatWorkerApprovals}
                       onRespondPermission={controller.handleNativeChatRespondPermission}
+                      onDeclineWordsLeft={controller.handBackNativeChatDeclineWords}
                       composerTray={composerTray}
                       onOpenFile={openFile}
                       hasMore={session.hasMore}

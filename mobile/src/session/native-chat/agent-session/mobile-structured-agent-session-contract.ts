@@ -71,7 +71,10 @@ export type StructuredMobileSession = Omit<
     actionablePromptIds: readonly string[] | undefined
     permission: MobileChatPermission | null
     question: MobileChatQuestion | null
-    respondPermission: (optionId: string) => Promise<boolean>
+    /** `words`: typed on the card, sent with its decline. */
+    respondPermission: (optionId: string, words?: string) => Promise<boolean>
+    /** Words left on a card that closed without sending them go to the composer. */
+    handBackDeclineWords: (words: string) => void
     respondQuestion: (answer: string, prompt?: MobileChatQuestion['prompt']) => Promise<boolean>
     cancelPrompt: (prompt?: { itemId: string; expectedRevision: number }) => Promise<boolean>
     queued: MobileStructuredQueuedMessageControls

@@ -33,6 +33,10 @@ import {
   TITLE_GLYPH_SIZE
 } from './MobileNativeChatAsk.styles'
 import {
+  useMobileNativeChatPermissionDeclineWords,
+  type MobileNativeChatPermissionDeclineWords
+} from './MobileNativeChatPermissionDeclineWords'
+import {
   MobileNativeChatPromptCardNotNow,
   MobileNativeChatPromptCardTitle
 } from './MobileNativeChatPromptCardTitle'
@@ -50,10 +54,12 @@ function MobileNativeChatPermissionImpl({
   onAnswerInTerminal,
   note,
   onOpenWorker,
-  notice
+  notice,
+  declineWords
 }: {
   permission: MobileChatPermission
-  onRespond: (send: string) => Promise<boolean>
+  /** `words` go with a decline, from the card's reply field. */
+  onRespond: (send: string, words?: string) => Promise<boolean>
   /** Shown when the card has no options: only the terminal can answer it. */
   onAnswerInTerminal?: () => void
   onCancel?: (prompt?: NonNullable<MobileChatPermission['prompt']>) => Promise<boolean>
@@ -65,6 +71,7 @@ function MobileNativeChatPermissionImpl({
   onOpenWorker?: () => void
   /** Why the last answer didn't go. */
   notice?: string | null
+  declineWords?: MobileNativeChatPermissionDeclineWords
 }): React.JSX.Element {
   const askStyles = useThemedStyles(mobileNativeChatAskStylesSheet)
   const colors = useMobileColors()
@@ -96,6 +103,14 @@ function MobileNativeChatPermissionImpl({
       return onRespond(option.send)
     })
   const cancel = onCancel && (() => void run(CANCEL, () => onCancel(permission.prompt)))
+  const decline = useMobileNativeChatPermissionDeclineWords({
+    declineWords,
+    offered: !newerSubject,
+    plan: isPlanApprovalSubject(permission.subject),
+    pending,
+    run,
+    onRespond
+  })
   return (
     <View
       testID="native-chat-approval-card"
@@ -132,21 +147,25 @@ function MobileNativeChatPermissionImpl({
               const opensUrl =
                 url !== null &&
                 structuredApprovalOptionId(option.send) === URL_APPROVAL_OPEN_OPTION_ID
+              const sendsWords = decline.sends(option.send)
+              const label = sendsWords ? decline.sendLabel : optionLabel(option)
               return (
                 <MobilePendingButton
                   key={`${option.send}:${option.label}`}
-                  label={optionLabel(option)}
+                  label={label}
                   style={askStyles.row}
                   contentStyle={askStyles.rowBody}
                   spinnerColor={colors.textPrimary}
                   pending={pending === option.send}
                   disabled={submitting || newerSubject || (opensUrl && !canOpenUrlRequestPage(url))}
-                  onPress={() => respond(option, opensUrl)}
+                  onPress={() =>
+                    sendsWords ? decline.send(option.send) : respond(option, opensUrl)
+                  }
                 >
                   <Text
                     style={[askStyles.rowTitle, option.declines && askStyles.rowTitleDestructive]}
                   >
-                    {optionLabel(option)}
+                    {label}
                   </Text>
                 </MobilePendingButton>
               )
@@ -165,6 +184,7 @@ function MobileNativeChatPermissionImpl({
             ) : null}
           </ListGroup>
         ) : null}
+        {decline.field}
       </ScrollView>
       {onCollapse || cancel || notice ? (
         <View style={[askStyles.footer, styles.footer]}>

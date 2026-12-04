@@ -14,6 +14,7 @@ import {
   useNativeChatDockJoinedCard
 } from '../pane/dock/native-chat-dock-joined-card'
 import type { useStructuredPromptResponseHold } from './use-structured-prompt-response-hold'
+import type { NativeChatApprovalDeclineWords } from './NativeChatApprovalDeclineField'
 
 type PromptResponse = ReturnType<typeof useStructuredPromptResponseHold>
 type PromptItem = Parameters<PromptResponse['holds']>[0]
@@ -25,10 +26,13 @@ export function NativeChatStructuredPromptCard({
   promptResponse,
   onCancel,
   shouldFocus,
-  answerInputRef
+  answerInputRef,
+  declineWords
 }: {
   prompt: PromptItem | null
   promptResponse: PromptResponse
+  /** The open approval's reply field. */
+  declineWords?: NativeChatApprovalDeclineWords
   onCancel: () => void
   shouldFocus: boolean
   answerInputRef: RefObject<HTMLTextAreaElement | null>
@@ -52,6 +56,7 @@ export function NativeChatStructuredPromptCard({
           isSubmitting={promptResponse.holds(prompt)}
           onCancel={onCancel}
           shouldFocus={shouldFocus}
+          declineWords={declineWords}
         />
       </>
     )

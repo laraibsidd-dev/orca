@@ -23,6 +23,9 @@ import type {
   StructuredAgentSessionMutationResult
 } from '../../agent-session/mobile-structured-agent-session-rpc'
 import type { MobileChatQuestion } from './mobile-native-chat-question'
+import { approvalDeclineWithWords } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-approval-decline'
+import type { MobileNativeChatSendOutcome } from '../../composer/delivery/mobile-native-chat-send'
+import { structuredApprovalOptionId } from './mobile-structured-agent-prompts'
 
 export function useMobileStructuredPromptResponses(args: {
   approvalItemId?: string
@@ -32,9 +35,18 @@ export function useMobileStructuredPromptResponses(args: {
   // Older hosts require answers packed into optionId.
   questionAnswersSupported: boolean | null
   onSendError: (message: string) => void
+  /** Where words that can't go with a decline go: sent as the next message, or back to the draft.
+   *  Without it the card offers no reply field. */
+  composer?: {
+    send: (text: string) => Promise<MobileNativeChatSendOutcome>
+    append: ((text: string) => boolean) | undefined
+  }
 }): {
-  respondPermission: (optionId: string) => Promise<boolean>
+  /** `words`: typed on the card, sent with its decline. */
+  respondPermission: (optionId: string, words?: string) => Promise<boolean>
   respondQuestion: (answer: string, rendered?: MobileChatQuestion['prompt']) => Promise<boolean>
+  /** Words left on a card that closed without sending them go to the composer. */
+  handBackDeclineWords: (words: string) => void
 } {
   const {
     approvalItemId,
@@ -42,13 +54,14 @@ export function useMobileStructuredPromptResponses(args: {
     mutate,
     onSendError,
     questionAnswersSupported,
-    stateRef
+    stateRef,
+    composer
   } = args
 
   // Only a newer Orca on this chat's computer takes an answer this long.
   const hostUpdateLine = useHostUpdateToast().message
-  const respondPermission = useCallback(
-    async (optionId: string): Promise<boolean> => {
+  const respondOption = useCallback(
+    async (optionId: string, feedback?: string): Promise<boolean> => {
       const target = structuredApprovalResponseTarget(
         optionId,
         actionableStructuredApproval(stateRef.current, approvalItemId)
@@ -59,7 +72,7 @@ export function useMobileStructuredPromptResponses(args: {
       const result = await mutate<AgentSessionPromptResult>(
         'agentSession.respondToApproval',
         'agentSession.respondTo:approval',
-        target
+        feedback === undefined ? target : { ...target, feedback }
       )
       if (result.status === 'unknown') {
         onSendError('Response unconfirmed — check chat before retrying')
@@ -151,5 +164,35 @@ export function useMobileStructuredPromptResponses(args: {
     [onSendError, questionItemId, sendAnswers, stateRef]
   )
 
-  return { respondPermission, respondQuestion }
+  // Words go with the decline where the agent takes them; otherwise the decline goes first and the
+  // words follow as the next message.
+  const respondPermission = useCallback(
+    async (send: string, words?: string): Promise<boolean> => {
+      if (words === undefined) {
+        return respondOption(send)
+      }
+      const approval = actionableStructuredApproval(stateRef.current, approvalItemId)
+      const decline = approval ? approvalDeclineWithWords(approval.body, words) : null
+      if (!decline || structuredApprovalOptionId(send) !== decline.optionId) {
+        return false
+      }
+      const declined = await respondOption(
+        send,
+        'feedback' in decline ? decline.feedback : undefined
+      )
+      // Not sent: the words return to the composer rather than vanish with the card.
+      if (
+        declined &&
+        'followUp' in decline &&
+        (await composer?.send(decline.followUp)) === 'rejected'
+      ) {
+        composer?.append?.(decline.followUp)
+      }
+      return declined
+    },
+    [approvalItemId, composer, respondOption, stateRef]
+  )
+  const append = composer?.append
+  const handBackDeclineWords = useCallback((words: string) => void append?.(words), [append])
+  return { respondPermission, respondQuestion, handBackDeclineWords }
 }

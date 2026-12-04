@@ -107,7 +107,10 @@ export type MobileNativeChatController = {
     itemId: string
     expectedRevision: number
   }) => Promise<boolean>
-  handleNativeChatRespondPermission: (text: string) => Promise<boolean>
+  /** `words`: typed on a structured approval card, sent with its decline. */
+  handleNativeChatRespondPermission: (text: string, words?: string) => Promise<boolean>
+  /** Words left on an approval card that closed without sending them. */
+  handBackNativeChatDeclineWords?: (words: string) => void
   handleNativeChatStop: () => void
   nativeChatQueued: MobileStructuredQueuedMessageControls
   nativeChatBackgroundTasks: MobileStructuredBackgroundTasks | null

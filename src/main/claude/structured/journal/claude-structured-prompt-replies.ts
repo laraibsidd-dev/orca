@@ -94,11 +94,30 @@ function sessionScopedPermission(suggestion: PermissionUpdate): PermissionUpdate
   return { ...suggestion, destination: 'session' }
 }
 
-function approvalResponse(prompt: ClaudePendingPrompt, optionId: string): PermissionResult {
+function denyMessage(prompt: ClaudePendingPrompt, feedback: string | undefined): string {
+  const plan = prompt.subject?.kind === 'plan'
+  if (feedback !== undefined) {
+    return plan
+      ? `The user asked you to keep planning and said:\n${feedback}`
+      : `The user denied this action and said:\n${feedback}`
+  }
+  return plan
+    ? 'The user asked you to keep planning. Revise the plan and call ExitPlanMode again.'
+    : 'User denied this action.'
+}
+
+function approvalResponse(
+  prompt: ClaudePendingPrompt,
+  optionId: string,
+  feedback: string | undefined
+): PermissionResult {
   if (!isClaudeApprovalDecision(optionId)) {
     throw new Error(`${optionId} is not a Claude approval decision`)
   }
   const decision = optionId
+  if (feedback !== undefined && decision !== 'deny') {
+    throw new Error(`Claude prompt ${prompt.promptKey} takes words only with deny`)
+  }
   if (decision === 'allow' || decision === 'allowForSession') {
     return {
       behavior: 'allow',
@@ -116,10 +135,7 @@ function approvalResponse(prompt: ClaudePendingPrompt, optionId: string): Permis
   }
   return {
     behavior: 'deny',
-    message:
-      prompt.subject?.kind === 'plan'
-        ? 'The user asked you to keep planning. Revise the plan and call ExitPlanMode again.'
-        : 'User denied this action.',
+    message: denyMessage(prompt, feedback),
     toolUseID: prompt.toolUseId
   }
 }
@@ -179,7 +195,7 @@ export function buildClaudePromptReply(
     if (response.kind !== 'option') {
       throw new Error(`Claude prompt ${prompt.promptKey} takes a decision, not answers`)
     }
-    return approvalResponse(prompt, response.optionId)
+    return approvalResponse(prompt, response.optionId, response.feedback)
   }
   if (response.kind !== 'answers') {
     throw new Error(`Claude prompt ${prompt.promptKey} takes answers, not a decision`)

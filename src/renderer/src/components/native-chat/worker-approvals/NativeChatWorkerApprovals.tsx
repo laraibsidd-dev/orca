@@ -37,11 +37,10 @@ import {
   isOrcaSessionId
 } from '../../../../../shared/agent-session/identity/orca-session-address'
 import type { WorkerApprovalDecision } from '../../../../../shared/orchestration/approvals/worker-approval-payload'
-
-// The person's own Deny: the worker gets this, word for word where its agent takes a message.
-const OWNER_DENY_REASON = 'Denied by the owner.'
+import { APPROVAL_REASON_MAX_CHARS } from '../../../../../shared/rpc-contract/orchestration/orchestration-approval-answer-params'
 
 const NONE_SUBMITTING: ReadonlyMap<string, WorkerApprovalDecision> = new Map()
+const NO_WORDS: ReadonlyMap<string, string> = new Map()
 
 /** A worker's answered or lapsed prompt, in the transcript where the worker first asked. */
 export function NativeChatWorkerApprovalReceipt({
@@ -129,17 +128,36 @@ export function NativeChatWorkerApprovalStack({
     'worker-approvals-submitting',
     NONE_SUBMITTING
   )
+  // Words typed on each card, which go to the worker as its deny's reason.
+  const [words, setWords] = useNativeChatViewState('worker-approvals-decline-words', NO_WORDS)
+  const setCardWords = (approvalId: string, value: string): void =>
+    setWords((current) => {
+      const next = new Map(current)
+      if (value) {
+        next.set(approvalId, value)
+      } else {
+        next.delete(approvalId)
+      }
+      return next.size === 0 ? NO_WORDS : next
+    })
   const now = useSecondClock(isVisible && open.some(({ approval }) => approval.expiresAt))
   const answer = (entry: NativeChatWorkerApproval, decision: WorkerApprovalDecision): void => {
     const { approvalId, worker } = entry.approval
     setSubmitting((current) => new Map(current).set(approvalId, decision))
     const name = entry.worker.label
+    // Without words the host's own deny reason goes; the worker gets typed words word for word.
+    const reason = decision === 'deny' ? words.get(approvalId)?.trim() : undefined
     callRuntimeRpc(target, 'orchestration.approvalAnswer', {
       dispatch: worker.dispatchId,
       prompt: approvalId,
       decision,
-      ...(decision === 'deny' ? { reason: OWNER_DENY_REASON } : {})
+      ...(reason ? { reason } : {})
     })
+      .then(() => {
+        if (reason) {
+          setCardWords(approvalId, '')
+        }
+      })
       // A landed answer needs no toast: the host's list turns the card into its receipt.
       .catch((error: unknown) => {
         // Not applied: the host's list decides. A prompt that closed meanwhile (its worker ended,
@@ -214,6 +232,18 @@ export function NativeChatWorkerApprovalStack({
           name: entry.worker.label,
           onOpen: () => void openOrchestrationCrewAgent(entry.worker, target)
         }}
+        declineWords={
+          approval.allowedActions.includes('deny')
+            ? {
+                optionId: 'deny',
+                value: words.get(approval.approvalId) ?? '',
+                onChange: (value) => setCardWords(approval.approvalId, value),
+                onSend: () => answer(entry, 'deny'),
+                agentLabel: entry.worker.label,
+                maxLength: APPROVAL_REASON_MAX_CHARS
+              }
+            : undefined
+        }
         countdown={
           left
             ? t(

@@ -37,6 +37,8 @@ export type AgentSessionPromptRequest = {
   /** Legacy clients pack question answers into optionId. */
   optionId?: string
   answers?: AgentSessionQuestionAnswer[]
+  /** The person's words with a decline, for an approval that takes them. */
+  feedback?: string
 }
 
 function invalid(
@@ -51,9 +53,16 @@ function readPromptChoice(
   input: AgentSessionPromptRequest
 ): { response: AgentSessionPromptResponse; selectedOptionId: string } | null {
   if (prompt.kind === 'approval') {
-    const optionId = input.optionId
-    return optionId !== undefined && prompt.options.some((option) => option.id === optionId)
-      ? { response: { kind: 'option', optionId }, selectedOptionId: optionId }
+    const { optionId, feedback } = input
+    const option = prompt.options.find((entry) => entry.id === optionId)
+    if (optionId === undefined || !option) {
+      return null
+    }
+    if (feedback === undefined) {
+      return { response: { kind: 'option', optionId }, selectedOptionId: optionId }
+    }
+    return prompt.declineFeedback && option.intent === 'reject_once' && feedback.trim()
+      ? { response: { kind: 'option', optionId, feedback }, selectedOptionId: optionId }
       : null
   }
   const answers =
@@ -114,9 +123,11 @@ export async function performPrompt(
   if (!choice) {
     return invalid(
       'optionRejected',
-      input.optionId !== undefined
-        ? `Option ${input.optionId} is not offered by item ${input.itemId}.`
-        : `The answers do not match the questions on item ${input.itemId}.`
+      input.feedback !== undefined
+        ? `Item ${input.itemId} does not take words with option ${input.optionId}.`
+        : input.optionId !== undefined
+          ? `Option ${input.optionId} is not offered by item ${input.itemId}.`
+          : `The answers do not match the questions on item ${input.itemId}.`
     )
   }
   const { response } = choice
@@ -129,6 +140,9 @@ export async function performPrompt(
     state: 'resolved',
     selectedOptionId: choice.selectedOptionId,
     ...(response.kind === 'answers' ? { answers: response.answers } : {}),
+    ...(response.kind === 'option' && response.feedback !== undefined
+      ? { feedback: response.feedback }
+      : {}),
     resolvedBy: ctx.resolvedBy,
     resolvedAt: ctx.now()
   }
