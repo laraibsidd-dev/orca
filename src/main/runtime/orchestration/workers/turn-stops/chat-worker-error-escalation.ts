@@ -14,7 +14,17 @@ import type { DispatchContextRow } from '../../db/orchestration-records'
 import { observeWorker } from './worker-presence-report'
 import { readWorkerPresence } from '../../db/worker-presence/worker-presence-store'
 import { redactFailure } from './worker-turn-stop-wording'
-import { presenceReportId, type WorkerTurnStopReportDeps } from './worker-turn-stop-report'
+import {
+  presenceReportId,
+  sendWorkerReport,
+  type WorkerTurnStopReportDeps
+} from './worker-turn-stop-report'
+import {
+  autoContinueReportId,
+  beginAntigravityNotFoundPreflight,
+  isAntigravityNotFoundTurn,
+  runAntigravityNotFoundContinue
+} from './chat-worker-not-found-continue'
 import { readChatWorkerUsageLimit } from './chat-worker-usage-limit-read'
 import { parsePayload } from './chat-worker-usage-limit-stall-report'
 import { dispatchReportMailbox } from '../reports/dispatch-report-mailbox'
@@ -130,12 +140,14 @@ export async function escalateChatWorkerError(
 ): Promise<void> {
   // Before any await: a refusal while the lease was unreconciled or conflicted proves nothing.
   const failedRun = restart?.settledRun(request.sessionId) ?? null
+  let preflight: ReturnType<typeof beginAntigravityNotFoundPreflight>
   try {
     const db = deps.getDb()
     const targets = db ? chatWorkerDispatches(request.sessionId, db) : []
     if (!db || targets.length === 0) {
       return
     }
+    preflight = beginAntigravityNotFoundPreflight(request)
     // What the worker did next is the newer fact: a retry it started meanwhile is not stopped.
     const seen = new Map(
       targets.map(({ dispatch }) => [dispatch.id, readWorkerPresence(db, dispatch.id)?.generation])
@@ -156,6 +168,7 @@ export async function escalateChatWorkerError(
     const { kind } = error
     const text = redactFailure(error.text)
     const detail = error.detail && redactFailure(error.detail)
+    const notFoundCandidate = isAntigravityNotFoundTurn(request, error)
     const limit =
       kind === 'usageLimitReached' && request.kind === 'turn'
         ? await readChatWorkerUsageLimit(request.sessionId, request.id)
@@ -176,13 +189,17 @@ export async function escalateChatWorkerError(
         ? (await restart.runLiveness(request.sessionId).catch(() => 'unverifiable')) === 'exited'
         : false
     for (const { dispatch, from } of targets) {
+      const dispatchOpen = () => {
+        const current = db.getDispatchContextById(dispatch.id)
+        return (
+          (current?.status === 'pending' || current?.status === 'dispatched') &&
+          current.assignee_handle === dispatch.assignee_handle
+        )
+      }
+      const dispatchCurrent = () =>
+        dispatchOpen() && !movedOnSince(db, dispatch.id, seen.get(dispatch.id))
       // The journal read awaited: the Dispatch may have settled, or the worker moved on.
-      const current = db.getDispatchContextById(dispatch.id)
-      if (
-        (current?.status !== 'pending' && current?.status !== 'dispatched') ||
-        current.assignee_handle !== dispatch.assignee_handle ||
-        movedOnSince(db, dispatch.id, seen.get(dispatch.id))
-      ) {
+      if (!dispatchCurrent()) {
         continue
       }
       if (
@@ -213,6 +230,53 @@ export async function escalateChatWorkerError(
         )
         continue
       }
+      let autoContinueExhausted = false
+      if (notFoundCandidate && !db.isWorkerStopRequested(dispatch.id)) {
+        const outcome = await runAntigravityNotFoundContinue({
+          db,
+          dispatchId: dispatch.id,
+          request,
+          isDispatchCurrent: () => dispatchCurrent() && !db.isWorkerStopRequested(dispatch.id),
+          isDispatchOpen: () => dispatchOpen() && !db.isWorkerStopRequested(dispatch.id),
+          preflightSignal: preflight?.signal,
+          recordContinued: () =>
+            sendWorkerReport(
+              db,
+              { kind: 'local', dispatch },
+              {
+                from,
+                reason: 'errored',
+                lastOutput: undefined,
+                requestError: {
+                  text,
+                  autoContinued: true,
+                  facts: {
+                    sessionId: request.sessionId,
+                    agent: request.agent,
+                    turnOutcome: request.outcome,
+                    requestId: request.id,
+                    error: text,
+                    autoContinued: true
+                  }
+                }
+              },
+              autoContinueReportId(dispatch.id),
+              deps
+            )
+        })
+        if (
+          outcome === 'continued' ||
+          outcome === 'already-continued-this-turn' ||
+          outcome === 'superseded'
+        ) {
+          continue
+        }
+        autoContinueExhausted = outcome === 'budget-spent'
+        // Auto-continue did not run (budget spent, host unavailable, or refused): re-check before escalating.
+        if (!dispatchCurrent() || preflight?.signal.aborted) {
+          continue
+        }
+      }
       observeWorker(
         db,
         { kind: 'local', dispatch },
@@ -235,6 +299,7 @@ export async function escalateChatWorkerError(
               ...(detail ? { detail } : {}),
               ...(kind ? { kind } : {}),
               ...(limit ? { usageLimit: limit } : {}),
+              ...(autoContinueExhausted ? { autoContinueExhausted: true as const } : {}),
               facts: {
                 sessionId: request.sessionId,
                 agent: request.agent,
@@ -249,7 +314,8 @@ export async function escalateChatWorkerError(
                 ...(limit?.continuesAt !== undefined
                   ? { continuesAt: new Date(limit.continuesAt).toISOString() }
                   : {}),
-                ...(limit?.continues ? { orcaContinues: true } : {})
+                ...(limit?.continues ? { orcaContinues: true } : {}),
+                ...(autoContinueExhausted ? { autoContinueExhausted: true } : {})
               }
             }
           }
@@ -262,5 +328,7 @@ export async function escalateChatWorkerError(
     }
   } catch (error) {
     console.warn('[orchestration] chat worker error escalation failed', request.sessionId, error)
+  } finally {
+    preflight?.end()
   }
 }
