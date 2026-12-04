@@ -4,7 +4,7 @@ import {
   type AgentSessionQuestionAnswer
 } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-question-answer'
 import { chatApprovalFromJournal } from '../../../../../../src/shared/native-chat/input/native-chat-interactive-prompt'
-import { approvalDeclineOptionId } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-approval-decline'
+import { approvalDeclineOption } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-approval-decline'
 import { tuiAgentDisplayName } from '../../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import type { MobileChatPermission } from './mobile-native-chat-permission'
 import type { MobileChatQuestion } from './mobile-native-chat-question'
@@ -141,14 +141,14 @@ export function projectStructuredPermission(
       revision: prompt.revision,
       optionId
     })
-  const declineId = approvalDeclineOptionId(prompt.body)
+  const decline = approvalDeclineOption(prompt.body)
   const agentLabel = agent ? (tuiAgentDisplayName(agent) ?? agent) : null
   return {
     ...approval,
     prompt: { itemId: prompt.itemId, expectedRevision: prompt.revision },
     options: approval.options.map((option) => ({ ...option, send: send(option.send) })),
-    ...(agentLabel && declineId !== null
-      ? { declineWords: { send: send(declineId), agentLabel } }
+    ...(agentLabel && decline !== null
+      ? { declineWords: { send: send(decline.id), agentLabel, stops: decline.stops } }
       : {})
   }
 }

@@ -76,12 +76,14 @@ export function NativeChatApprovalActions({
               label={
                 !sendsWords
                   ? optionLabel(opt)
-                  : plan
-                    ? t(
-                        'components.native-chat.approval.sendAndKeepPlanning',
-                        'Send and keep planning'
-                      )
-                    : t('components.native-chat.approval.denyAndSend', 'Deny and send')
+                  : declineWords?.stops
+                    ? t('components.native-chat.approval.stopAndSend', 'Stop and send')
+                    : plan
+                      ? t(
+                          'components.native-chat.approval.sendAndKeepPlanning',
+                          'Send and keep planning'
+                        )
+                      : t('components.native-chat.approval.denyAndSend', 'Deny and send')
               }
               primary={withWords ? sendsWords : i === 0 && !approval.neutralOptions}
               describedBy={describedBy}

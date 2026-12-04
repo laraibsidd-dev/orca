@@ -7,6 +7,8 @@ import { cn } from '@/lib/class-names'
 export type NativeChatApprovalDeclineWords = {
   /** The decline option the words go with. */
   optionId: string
+  /** That option stops the turn, and the words start the next one. */
+  stops?: boolean
   value: string
   onChange: (value: string) => void
   onSend: () => void

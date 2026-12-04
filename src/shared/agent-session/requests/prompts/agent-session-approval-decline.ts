@@ -6,21 +6,35 @@ export type AgentSessionApprovalDecline =
   | { optionId: string; feedback: string }
   | { optionId: string; followUp: string }
 
-/** The decline option words can go with: the one refusing just this request. */
-export function approvalDeclineOptionId(
+/** The option words go with: the one refusing just this request, or, where the agent offers none
+ *  (Codex asking only Allow or Stop), its Stop, after which the words start the next turn. */
+export function approvalDeclineOption(
   body: Pick<AgentJournalApprovalItem, 'options'>
-): string | null {
-  return body.options.find((option) => option.intent === 'reject_once')?.id ?? null
+): { id: string; stops: boolean } | null {
+  const reject = body.options.find((option) => option.intent === 'reject_once')
+  if (reject) {
+    return { id: reject.id, stops: false }
+  }
+  const stops = body.options.filter((option) => option.intent === undefined)
+  // Only beside answers that all grant: an option without an intent may be an older row's anything.
+  const grants = body.options.every(
+    (option) => option.intent === undefined || option.intent.startsWith('allow')
+  )
+  return stops.length === 1 && grants && stops.length < body.options.length
+    ? { id: stops[0]!.id, stops: true }
+    : null
 }
 
 export function approvalDeclineWithWords(
   body: Pick<AgentJournalApprovalItem, 'options' | 'declineFeedback'>,
   words: string
 ): AgentSessionApprovalDecline | null {
-  const optionId = approvalDeclineOptionId(body)
+  const option = approvalDeclineOption(body)
   const text = words.trim()
-  if (optionId === null || !text) {
+  if (option === null || !text) {
     return null
   }
-  return body.declineFeedback ? { optionId, feedback: text } : { optionId, followUp: text }
+  return body.declineFeedback && !option.stops
+    ? { optionId: option.id, feedback: text }
+    : { optionId: option.id, followUp: text }
 }

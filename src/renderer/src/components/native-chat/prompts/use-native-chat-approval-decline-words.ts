@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef } from 'react'
 import {
-  approvalDeclineOptionId,
+  approvalDeclineOption,
   approvalDeclineWithWords
 } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-decline'
 import type { StructuredPromptItem } from '../../../../../shared/agent-session/view/structured-agent-session-message-projection'
@@ -64,13 +64,14 @@ export function useNativeChatApprovalDeclineWords(
   if (approval?.body.kind !== 'approval') {
     return undefined
   }
-  const optionId = approvalDeclineOptionId(approval.body)
-  if (optionId === null) {
+  const option = approvalDeclineOption(approval.body)
+  if (option === null) {
     return undefined
   }
   const { body } = approval
   return {
-    optionId,
+    optionId: option.id,
+    stops: option.stops,
     value,
     onChange: setValue,
     agentLabel,

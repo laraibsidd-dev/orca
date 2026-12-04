@@ -7,6 +7,8 @@ import { spacing } from '../../../../theme/mobile-theme'
 export type MobileNativeChatPermissionDeclineWords = {
   send: string
   agentLabel: string
+  /** `send` stops the turn, and the words start the next one. */
+  stops?: boolean
   /** Words the card opens with: what it held when it last closed. */
   initial?: string
   /** Words left on a card that closed without sending them. */
@@ -45,9 +47,11 @@ export function useMobileNativeChatPermissionDeclineWords({
   // A card that closes (answered elsewhere, or the chat left) hands its unsent words on.
   useEffect(() => () => left.current.onLeft?.(left.current.words), [])
   const withWords = declineWords !== undefined && offered && words.trim() !== ''
-  const sendLabel = plan
-    ? t('chat.permission.sendAndKeepPlanning', 'Send and keep planning')
-    : t('chat.permission.denyAndSend', 'Deny and send')
+  const sendLabel = declineWords?.stops
+    ? t('chat.permission.stopAndSend', 'Stop and send')
+    : plan
+      ? t('chat.permission.sendAndKeepPlanning', 'Send and keep planning')
+      : t('chat.permission.denyAndSend', 'Deny and send')
   const send = (option: string): void => {
     const sent = words
     setWords('')

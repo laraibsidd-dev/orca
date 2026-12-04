@@ -3600,6 +3600,7 @@
       "planFile": "Plan file: {{filePath}}",
       "newerVersionRequired": "This request needs a newer version of Orca.",
       "denyAndSend": "Deny and send",
+      "stopAndSend": "Stop and send",
       "sendAndKeepPlanning": "Send and keep planning",
       "declineWords": "Or tell {{agent}} what to do instead",
       "declineWordsPlan": "Or tell {{agent}} what to change"
