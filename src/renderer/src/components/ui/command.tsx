@@ -192,6 +192,7 @@ function CommandInput({
       className={cn(
         'flex h-10 w-full rounded-md bg-transparent py-3 text-sm text-ellipsis outline-none placeholder:text-muted-foreground placeholder:text-ellipsis disabled:cursor-not-allowed disabled:opacity-50',
         variant === 'menu' && 'h-8 py-0 text-[13px]',
+        variant === 'bar' && 'h-9 py-0 text-[13px] leading-[18.57px]',
         className
       )}
       {...props}
@@ -217,6 +218,7 @@ function CommandInput({
           'mr-2 h-4 w-4 shrink-0 opacity-50',
           variant === 'menu' && 'hidden',
           variant === 'palette' && 'mr-3 text-muted-foreground/60 opacity-100',
+          variant === 'bar' && 'mr-0 size-3.5',
           iconClassName
         )}
       />
