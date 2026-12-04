@@ -53,8 +53,12 @@ describe('visual image reads', () => {
     const secret = join(root, 'id_rsa')
     await writeFile(secret, '-----BEGIN OPENSSH PRIVATE KEY-----\n')
     await writeFile(join(folder, 'renamed.png'), '-----BEGIN OPENSSH PRIVATE KEY-----\n')
-    await symlink(secret, join(folder, 'linked.png'))
-    for (const src of ['renamed.png', 'linked.png', join(folder, 'renamed.png')]) {
+    // Windows may refuse to create a file symlink without developer mode.
+    const linked = await symlink(secret, join(folder, 'linked.png')).then(
+      () => ['linked.png'],
+      () => []
+    )
+    for (const src of ['renamed.png', join(folder, 'renamed.png'), ...linked]) {
       const read = await readNativeChatVisualImageFile({ folder, src, store })
       expect(read.ok).toBe(false)
       expect(read).not.toHaveProperty('base64')

@@ -281,6 +281,10 @@ export function createNativeChatVisualShownPages<P extends { html: string; revis
     },
     /** Count a caller of `read` until it settles or `signal` aborts. */
     join<T>(key: string, signal: AbortSignal | undefined, read: () => Promise<T>): Promise<T> {
+      // Already gone: never counted, so a read started for nobody stops before its images.
+      if (signal?.aborted) {
+        return read()
+      }
       wait(key, 1)
       let left = false
       const leave = (): void => {

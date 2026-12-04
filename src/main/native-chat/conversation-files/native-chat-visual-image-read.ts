@@ -33,34 +33,35 @@ function isMissing(error: unknown): boolean {
   return isENOENT(error) || (error instanceof Error && 'code' in error && error.code === 'ENOTDIR')
 }
 
-/** Paths the page's text may mean, most literal first; none for another platform's absolute form. */
-function candidatePaths(folder: string, src: string): string[] {
-  let literal: string | null
+/** The path one spelling of the page's text names; null for another platform's absolute form. */
+function pathFor(folder: string, src: string): string | null {
   if (/^file:/i.test(src)) {
     try {
-      return [fileURLToPath(src)]
+      return fileURLToPath(src)
     } catch {
-      return []
+      return null
     }
-  } else if (/^[A-Za-z]:[\\/]/.test(src)) {
+  }
+  if (/^[A-Za-z]:[\\/]/.test(src)) {
     // Inside a script string a Windows path's backslashes arrive escaped.
-    literal = process.platform === 'win32' ? src.replaceAll('\\\\', '\\') : null
-  } else if (src.startsWith('/')) {
-    literal = process.platform === 'win32' ? null : src
-  } else {
-    literal = join(folder, src)
+    return process.platform === 'win32' ? src.replaceAll('\\\\', '\\') : null
   }
-  if (literal === null) {
-    return []
+  if (src.startsWith('/')) {
+    return process.platform === 'win32' ? null : src
   }
-  // As a URL a page may percent-encode a path, and as an attribute escape its `&`.
-  const variants = [literal, literal.replaceAll('&amp;', '&')]
+  return join(folder, src)
+}
+
+/** Paths the page's text may mean, most literal first: as an attribute it may escape `&`, as a URL percent-encode. */
+function candidatePaths(folder: string, src: string): string[] {
+  const spellings = [src, src.replaceAll('&amp;', '&')]
   try {
-    variants.push(decodeURIComponent(literal))
+    spellings.push(decodeURIComponent(src))
   } catch {
     // Not percent-encoded.
   }
-  return [...new Set(variants)].filter((variant) => !variant.includes('\0'))
+  const paths = spellings.map((spelling) => pathFor(folder, spelling))
+  return [...new Set(paths)].filter((path): path is string => path !== null && !path.includes('\0'))
 }
 
 /** The chat's own folder needs no authorization; anything else follows the rule chat Markdown images do (no devices, no network shares outside projects). */
@@ -147,7 +148,11 @@ async function readOpened(
     if (!mimeType) {
       throw new ImageRefusal('not_an_image')
     }
-    const length = Math.max(0, Math.min(size - offset, args.windowBytes ?? Infinity))
+    // A continuation past the end names no part of this file: the client starts over.
+    if (offset > 0 && offset >= size) {
+      throw new ImageRefusal('not_found')
+    }
+    const length = Math.min(size - offset, args.windowBytes ?? Infinity)
     const bytes = await readWindow(handle, offset, length)
     if ((await fileRevision(handle)).revision === revision) {
       return {
