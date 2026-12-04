@@ -37,7 +37,6 @@ export type AgentSessionPromptRequest = {
   /** Legacy clients pack question answers into optionId. */
   optionId?: string
   answers?: AgentSessionQuestionAnswer[]
-  /** The person's words with a decline, for an approval that takes them. */
   feedback?: string
 }
 
@@ -55,13 +54,11 @@ function readPromptChoice(
   if (prompt.kind === 'approval') {
     const { optionId, feedback } = input
     const option = prompt.options.find((entry) => entry.id === optionId)
-    if (optionId === undefined || !option) {
-      return null
-    }
-    if (feedback === undefined) {
-      return { response: { kind: 'option', optionId }, selectedOptionId: optionId }
-    }
-    return prompt.declineFeedback && option.intent === 'reject_once' && feedback.trim()
+    // Words go only with the decline of an approval whose agent takes them.
+    const takesWords =
+      feedback === undefined ||
+      (prompt.declineFeedback && option?.intent === 'reject_once' && feedback.trim())
+    return optionId !== undefined && option && takesWords
       ? { response: { kind: 'option', optionId, feedback }, selectedOptionId: optionId }
       : null
   }
@@ -125,11 +122,9 @@ export async function performPrompt(
   if (!choice) {
     return invalid(
       'optionRejected',
-      input.feedback !== undefined
-        ? `Item ${input.itemId} does not take words with option ${input.optionId}.`
-        : input.optionId !== undefined
-          ? `Option ${input.optionId} is not offered by item ${input.itemId}.`
-          : `The answers do not match the questions on item ${input.itemId}.`
+      input.optionId !== undefined
+        ? `Option ${input.optionId} is not offered by item ${input.itemId}.`
+        : `The answers do not match the questions on item ${input.itemId}.`
     )
   }
   const { response } = choice
@@ -142,9 +137,7 @@ export async function performPrompt(
     state: 'resolved',
     selectedOptionId: choice.selectedOptionId,
     ...(response.kind === 'answers' ? { answers: response.answers } : {}),
-    ...(response.kind === 'option' && response.feedback !== undefined
-      ? { feedback: response.feedback }
-      : {}),
+    ...(response.kind === 'option' && response.feedback ? { feedback: response.feedback } : {}),
     resolvedBy: ctx.resolvedBy,
     resolvedAt: ctx.now()
   }

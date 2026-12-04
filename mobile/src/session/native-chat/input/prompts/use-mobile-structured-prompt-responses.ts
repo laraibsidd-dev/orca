@@ -23,13 +23,8 @@ import type {
   StructuredAgentSessionMutationResult
 } from '../../agent-session/mobile-structured-agent-session-rpc'
 import type { MobileChatQuestion } from './mobile-native-chat-question'
-import { approvalDeclineWithWords } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-approval-decline'
-import type {
-  MobileNativeChatSendIntent,
-  MobileNativeChatSendOutcome
-} from '../../composer/delivery/mobile-native-chat-send'
 import type { MobileComposerWriter } from '../../composer/drafts/mobile-native-chat-draft-store'
-import { structuredApprovalOptionId } from './mobile-structured-agent-prompts'
+import type { useMobileStructuredSendWithOutcome } from '../../composer/delivery/use-mobile-structured-send-with-outcome'
 
 export function useMobileStructuredPromptResponses(args: {
   approvalItemId?: string
@@ -39,21 +34,12 @@ export function useMobileStructuredPromptResponses(args: {
   // Older hosts require answers packed into optionId.
   questionAnswersSupported: boolean | null
   onSendError: (message: string) => void
-  /** Where words that can't go with a decline go: sent as the next message, or back to the draft.
-   *  Without it the card offers no reply field. */
+  /** Where a decline's words go when its agent takes none: sent next, or back to the draft. */
   composer?: {
-    send: (
-      text: string,
-      images?: undefined,
-      deadline?: undefined,
-      attachments?: undefined,
-      skills?: undefined,
-      intent?: MobileNativeChatSendIntent
-    ) => Promise<MobileNativeChatSendOutcome>
+    send: ReturnType<typeof useMobileStructuredSendWithOutcome>
     append: MobileComposerWriter | undefined
   }
 }): {
-  /** `words`: typed on the card, sent with its decline. */
   respondPermission: (optionId: string, words?: string) => Promise<boolean>
   respondQuestion: (answer: string, rendered?: MobileChatQuestion['prompt']) => Promise<boolean>
 } {
@@ -69,16 +55,16 @@ export function useMobileStructuredPromptResponses(args: {
 
   // Only a newer Orca on this chat's computer takes an answer this long.
   const hostUpdateLine = useHostUpdateToast().message
-  const respondOption = useCallback(
-    async (
-      optionId: string,
-      feedback?: string,
-      approval = actionableStructuredApproval(stateRef.current, approvalItemId)
-    ): Promise<boolean> => {
+  const respondPermission = useCallback(
+    async (optionId: string, words?: string): Promise<boolean> => {
+      const approval = actionableStructuredApproval(stateRef.current, approvalItemId)
       const target = structuredApprovalResponseTarget(optionId, approval)
       if (!target) {
         return false
       }
+      const text = words?.trim() || undefined
+      const feedback = approval?.body.declineFeedback ? text : undefined
+      const handBack = composer?.append?.captureOrigin?.() ?? composer?.append
       const result = await mutate<AgentSessionPromptResult>(
         'agentSession.respondToApproval',
         'agentSession.respondTo:approval',
@@ -88,9 +74,19 @@ export function useMobileStructuredPromptResponses(args: {
         onSendError('Response unconfirmed — check chat before retrying')
         return false
       }
+      if (result.status === 'accepted' && text !== undefined && feedback === undefined) {
+        // Left running: the accepted decline clears notices, which must not take this send's.
+        void composer
+          ?.send(text, undefined, undefined, undefined, undefined, { message: true })
+          .then((outcome) => {
+            if (outcome === 'rejected') {
+              handBack?.(text)
+            }
+          })
+      }
       return result.status === 'accepted'
     },
-    [approvalItemId, mutate, onSendError, stateRef]
+    [approvalItemId, composer, mutate, onSendError, stateRef]
   )
 
   const sendAnswers = useCallback(
@@ -174,38 +170,5 @@ export function useMobileStructuredPromptResponses(args: {
     [onSendError, questionItemId, sendAnswers, stateRef]
   )
 
-  // Words go with the decline where the agent takes them; otherwise the decline goes first and the
-  // words follow as the next message.
-  const respondPermission = useCallback(
-    async (send: string, words?: string): Promise<boolean> => {
-      if (words === undefined) {
-        return respondOption(send)
-      }
-      const approval = actionableStructuredApproval(stateRef.current, approvalItemId)
-      const decline = approval ? approvalDeclineWithWords(approval.body, words) : null
-      if (!decline || structuredApprovalOptionId(send) !== decline.optionId) {
-        return false
-      }
-      const handBack = composer?.append?.captureOrigin?.() ?? composer?.append
-      const declined = await respondOption(
-        send,
-        'feedback' in decline ? decline.feedback : undefined,
-        approval
-      )
-      if (declined && 'followUp' in decline) {
-        // Left running: the accepted decline clears notices, which must not take this send's.
-        void composer
-          ?.send(decline.followUp, undefined, undefined, undefined, undefined, { message: true })
-          .then((outcome) => {
-            // Not sent: the words return to this chat's composer rather than vanish with the card.
-            if (outcome === 'rejected') {
-              handBack?.(decline.followUp)
-            }
-          })
-      }
-      return declined
-    },
-    [approvalItemId, composer, respondOption, stateRef]
-  )
   return { respondPermission, respondQuestion }
 }

@@ -126,29 +126,29 @@ function decodeQuestionFreeTextAnswer(value: string): {
 
 export function projectStructuredPermission(
   prompt: StructuredApprovalItem | null,
-  /** Offers the card's reply field, naming this agent. */
   agent?: string | null
 ): MobileChatPermission | null {
   if (prompt?.body.kind !== 'approval') {
     return null
   }
   const approval = chatApprovalFromJournal(prompt.body)
-  // Each option sends its id, wrapped with the prompt it was picked on.
-  const send = (optionId: string): string =>
-    encodePromptToken({
-      kind: 'approval',
-      itemId: prompt.itemId,
-      revision: prompt.revision,
-      optionId
-    })
   // Only a chat's own card offers the reply field, which names its agent.
-  const declineId = agent ? approvalDeclineOptionId(prompt.body) : null
+  const optionId = agent ? approvalDeclineOptionId(prompt.body) : null
   return {
     ...approval,
     prompt: { itemId: prompt.itemId, expectedRevision: prompt.revision },
-    options: approval.options.map((option) => ({ ...option, send: send(option.send) })),
-    ...(agent && declineId !== null
-      ? { declineWords: { send: send(declineId), agentLabel: tuiAgentDisplayName(agent) ?? agent } }
+    // Each option sends its id, wrapped with the prompt it was picked on.
+    options: approval.options.map((option) => ({
+      ...option,
+      send: encodePromptToken({
+        kind: 'approval',
+        itemId: prompt.itemId,
+        revision: prompt.revision,
+        optionId: option.send
+      })
+    })),
+    ...(agent && optionId !== null
+      ? { declineWords: { optionId, agentLabel: tuiAgentDisplayName(agent) ?? agent } }
       : {})
   }
 }

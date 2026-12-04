@@ -1,64 +1,37 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { replacesComposerMidDraft } from './native-chat-prompt-card-draft-handoff'
+import { useLayoutEffect, useRef } from 'react'
 import { Pencil } from 'lucide-react'
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import { cn } from '@/lib/class-names'
 import { APPROVAL_DECLINE_WORDS_MAX_LENGTH } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-decline'
+import { replacesComposerMidDraft } from './native-chat-prompt-card-draft-handoff'
+import type { NativeChatApprovalDeclineWords } from './use-native-chat-approval-decline-words'
 
-/** Words typed on an approval card, sent with its decline to the agent that asked. */
-export type NativeChatApprovalDeclineWords = {
-  /** The decline option the words go with. */
-  optionId: string
-  value: string
-  onChange: (value: string) => void
-  onSend: () => void
-  agentLabel: string
-}
-
-/** Typing on the card starts the reply: a character key moves focus into the field, which takes
- *  that key. Not on a card that replaced a draft being typed, whose next keys and Enter were meant
- *  for the message; there the field is clicked into. */
-export function useDeclineFieldTyping(
-  cardRef: RefObject<HTMLElement | null>,
-  fieldRef: RefObject<HTMLTextAreaElement | null>
-): (event: React.KeyboardEvent) => boolean {
-  const arrivedMidDraft = useRef(false)
-  useLayoutEffect(() => {
-    arrivedMidDraft.current = cardRef.current !== null && replacesComposerMidDraft(cardRef.current)
-  }, [cardRef])
-  return (event) => {
-    const typed =
-      event.key.length === 1 &&
-      event.key !== ' ' &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      !event.nativeEvent.isComposing &&
-      !(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)
-    if (!typed || arrivedMidDraft.current || !fieldRef.current) {
-      return false
-    }
-    fieldRef.current.focus()
-    return true
-  }
-}
-
+/** An approval card's reply field. Typing on the card starts the reply: a character key moves focus
+ *  here, which takes that key. Not on a card that replaced a draft being typed, whose next keys and
+ *  Enter were meant for the message; there the field is clicked into. */
 export function NativeChatApprovalDeclineField({
-  words,
-  placeholder,
   quiet,
-  disabled,
-  inputRef
-}: {
-  words: NativeChatApprovalDeclineWords
-  placeholder: string
-  quiet: boolean
-  disabled: boolean
-  inputRef: RefObject<HTMLTextAreaElement | null>
-}): React.JSX.Element {
+  ...words
+}: NativeChatApprovalDeclineWords & { quiet: boolean }): React.JSX.Element {
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const card = inputRef.current?.closest<HTMLElement>('[data-native-chat-approval-card]')
+    if (!card || replacesComposerMidDraft(card)) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const { target } = event
+      const modified = event.ctrlKey || event.metaKey || event.altKey || event.isComposing
+      const inField = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+      if (/^\S$/.test(event.key) && !modified && !inField) {
+        inputRef.current?.focus()
+      }
+    }
+    card.addEventListener('keydown', onKeyDown)
+    return () => card.removeEventListener('keydown', onKeyDown)
+  }, [])
   return (
     <div
-      data-native-chat-approval-decline-field="true"
       data-native-chat-dock-pinned=""
       className={cn(
         'flex shrink-0 items-start gap-2 bg-foreground/5 outline-offset-2 outline-foreground/45 has-[textarea:focus-visible]:outline-[1.5px] has-[textarea:focus-visible]:outline-solid',
@@ -70,8 +43,8 @@ export function NativeChatApprovalDeclineField({
         ref={inputRef}
         dir="auto"
         rows={1}
-        aria-label={placeholder}
-        disabled={disabled}
+        aria-label={words.placeholder}
+        disabled={words.disabled}
         value={words.value}
         maxLength={APPROVAL_DECLINE_WORDS_MAX_LENGTH}
         onChange={(event) => words.onChange(event.target.value)}
@@ -90,7 +63,7 @@ export function NativeChatApprovalDeclineField({
             event.currentTarget.closest<HTMLElement>('[data-native-chat-approval-card]')?.focus()
           }
         }}
-        placeholder={placeholder}
+        placeholder={words.placeholder}
         className="scrollbar-sleek max-h-[6lh] min-h-[1lh] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent text-sm text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:cursor-default disabled:opacity-50"
       />
     </div>

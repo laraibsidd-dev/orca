@@ -111,10 +111,7 @@ export function NativeChatApprovalRecord({
         </span>
       </div>
       {line.said ? (
-        <p
-          data-native-chat-approval-record-said
-          className="scrollbar-sleek ml-5 max-h-40 overflow-auto whitespace-pre-wrap break-words border-l-2 border-chat-foreground/10 pl-2 text-sm text-chat-foreground"
-        >
+        <p className="scrollbar-sleek ml-5 max-h-40 overflow-auto whitespace-pre-wrap break-words border-l-2 border-chat-foreground/10 pl-2 text-sm text-chat-foreground">
           {line.said}
         </p>
       ) : null}

@@ -14,8 +14,10 @@ import { AgentSessionFailureFactSchema } from '../failures/agent-session-failure
 import { knownTags, openDiscriminatedUnion } from './agent-session-journal-open-union'
 import { SubagentEntry } from './agent-session-journal-subagent-schema'
 import { AgentJournalHarnessSwitchSchema } from './agent-session-harness-switch-schema'
-import { AgentJournalApprovalSubjectSchema } from './agent-session-journal-approval-subject-schema'
-import { AgentJournalResolutionSchema as Resolution } from './agent-session-journal-resolution-schema'
+import {
+  AgentJournalApprovalMatchedAskRuleSchema as ApprovalMatchedAskRule,
+  AgentJournalApprovalSubjectSchema
+} from './agent-session-journal-approval-subject-schema'
 import type {
   AgentJournalItemBody,
   AgentJournalMessageItem,
@@ -124,10 +126,27 @@ const Question = z.object({
   skippable: z.literal(true).optional()
 })
 
-const ApprovalMatchedAskRule = z.object({
-  source: z.string(),
-  toolName: z.string(),
-  ruleContent: z.string().optional()
+const Resolution = z.object({
+  state: z.string().min(1),
+  selectedOptionId: z.string().nullable(),
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string(),
+        optionIds: z.array(z.string()),
+        other: z.string().optional()
+      })
+    )
+    .optional(),
+  feedback: z.string().optional(),
+  resolvedBy: z.string().nullable(),
+  resolvedByDevice: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('current') }),
+      z.object({ kind: z.literal('named'), name: z.string() })
+    ])
+    .optional(),
+  resolvedAt: z.number().nullable()
 })
 
 const MessageBody = z.object({

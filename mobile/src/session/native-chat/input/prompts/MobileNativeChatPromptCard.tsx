@@ -70,7 +70,6 @@ export function MobileNativeChatPromptCard({
   onCollapsePrompt?: () => void
   collapsedPrompt?: MobileNativeChatCollapsedPrompt | null
   permission?: MobileChatPermission | null
-  /** `words`: typed on a structured approval card, sent with its decline. */
   onRespondPermission?: (send: string, words?: string) => Promise<boolean>
   question?: MobileChatQuestion | null
   onAnswerQuestion?: (text: string, prompt?: MobileChatQuestion['prompt']) => Promise<boolean>
@@ -114,7 +113,6 @@ export function MobileNativeChatPromptCard({
         permission={permission}
         onRespond={async (send, words) => (await onRespondPermission?.(send, words)) ?? false}
         onCancel={onCancelPrompt}
-        declineWords={permission.declineWords}
         onCollapse={onCollapsePrompt}
         onAnswerInTerminal={onAnswerInTerminal}
         notice={notice}

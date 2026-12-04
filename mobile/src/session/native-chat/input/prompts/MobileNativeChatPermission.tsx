@@ -32,10 +32,7 @@ import {
   PROMPT_CARD_TEXT_INSET,
   TITLE_GLYPH_SIZE
 } from './MobileNativeChatAsk.styles'
-import {
-  useMobileNativeChatPermissionDeclineWords,
-  type MobileNativeChatPermissionDeclineWords
-} from './MobileNativeChatPermissionDeclineWords'
+import { useMobileNativeChatPermissionDeclineWords } from './MobileNativeChatPermissionDeclineWords'
 import {
   MobileNativeChatPromptCardNotNow,
   MobileNativeChatPromptCardTitle
@@ -54,11 +51,9 @@ function MobileNativeChatPermissionImpl({
   onAnswerInTerminal,
   note,
   onOpenWorker,
-  notice,
-  declineWords
+  notice
 }: {
   permission: MobileChatPermission
-  /** `words` go with a decline, from the card's reply field. */
   onRespond: (send: string, words?: string) => Promise<boolean>
   /** Shown when the card has no options: only the terminal can answer it. */
   onAnswerInTerminal?: () => void
@@ -71,7 +66,6 @@ function MobileNativeChatPermissionImpl({
   onOpenWorker?: () => void
   /** Why the last answer didn't go. */
   notice?: string | null
-  declineWords?: MobileNativeChatPermissionDeclineWords
 }): React.JSX.Element {
   const askStyles = useThemedStyles(mobileNativeChatAskStylesSheet)
   const colors = useMobileColors()
@@ -103,14 +97,7 @@ function MobileNativeChatPermissionImpl({
       return onRespond(option.send)
     })
   const cancel = onCancel && (() => void run(CANCEL, () => onCancel(permission.prompt)))
-  const decline = useMobileNativeChatPermissionDeclineWords({
-    declineWords,
-    offered: !newerSubject,
-    plan: isPlanApprovalSubject(permission.subject),
-    pending,
-    run,
-    onRespond
-  })
+  const decline = useMobileNativeChatPermissionDeclineWords(permission, pending, run, onRespond)
   return (
     <View
       testID="native-chat-approval-card"

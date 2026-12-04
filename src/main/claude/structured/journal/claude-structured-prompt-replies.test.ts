@@ -75,28 +75,3 @@ describe('Claude question replies', () => {
     )
   })
 })
-
-describe('Claude approval replies', () => {
-  it("gives Claude the person's words with a deny, and takes none with an allow", () => {
-    const prompt = new ClaudePromptRegistry().register({
-      requestId: 'request-2',
-      toolName: 'Bash',
-      toolUseId: 'tool-2',
-      input: { command: 'rm notes.txt' },
-      suggestions: [],
-      settle: () => {}
-    })
-    if (!prompt) {
-      throw new Error('expected a Claude approval prompt')
-    }
-    const feedback = 'keep the file, print its size instead'
-    expect(buildClaudePromptReply(prompt, { kind: 'option', optionId: 'deny', feedback })).toEqual({
-      behavior: 'deny',
-      message: `The user denied this action and said:\n${feedback}`,
-      toolUseID: 'tool-2'
-    })
-    expect(() =>
-      buildClaudePromptReply(prompt, { kind: 'option', optionId: 'allow', feedback })
-    ).toThrow()
-  })
-})

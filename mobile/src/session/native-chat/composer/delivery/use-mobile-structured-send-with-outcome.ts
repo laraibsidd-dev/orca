@@ -168,44 +168,44 @@ export function useMobileStructuredSendWithOutcome(args: {
       const pickedModeSkill =
         agentSessionInteractionCommand(agent ?? '', messageText) !== null &&
         pickedSkills?.some((skill) => messageText.trimEnd() === `/${skill.name}`)
-      const commandOutcome =
-        pickedModeSkill || intent?.message
-          ? null
-          : await dispatchMobileStructuredCommand({
-              text: messageText,
-              hasAttachments,
-              client,
-              sessionId,
-              fence: currentFence,
-              pending: commandPending,
-              controller: { agent: agent ?? undefined, ...controller, sessionCommands },
-              agentName: agent ? (tuiAgentDisplayName(agent) ?? agent) : undefined,
-              holds: () => {
-                const state = stateRef.current
-                const turnId = runningStructuredAgentSessionTurnId(state)
-                const tasks = structuredSessionBackgroundTasksView(state.backgroundTasks, turnId)
-                return {
-                  working: mobileStructuredAgentSessionWorking(state) || queueSendsNext,
-                  prompt: Boolean(
-                    actionableStructuredApproval(state) || actionableStructuredQuestion(state)
-                  ),
-                  background: tasks.show || tasks.isMonitoring,
-                  backgroundTasksRunning: tasks.isMonitoring,
-                  sending: sendsOut.sending()
-                }
-              },
-              startFailures: () => agentSessionVisibleFailureFacts(stateRef.current.items),
-              waitsInLine: (command) =>
-                command === 'compact' &&
-                commandsWait &&
-                !pendingPromptsAllUnanswerableHere(
-                  selectAgentSessionCurrentRequests(stateRef.current)
+      const asMessage = pickedModeSkill || intent?.message
+      const commandOutcome = asMessage
+        ? null
+        : await dispatchMobileStructuredCommand({
+            text: messageText,
+            hasAttachments,
+            client,
+            sessionId,
+            fence: currentFence,
+            pending: commandPending,
+            controller: { agent: agent ?? undefined, ...controller, sessionCommands },
+            agentName: agent ? (tuiAgentDisplayName(agent) ?? agent) : undefined,
+            holds: () => {
+              const state = stateRef.current
+              const turnId = runningStructuredAgentSessionTurnId(state)
+              const tasks = structuredSessionBackgroundTasksView(state.backgroundTasks, turnId)
+              return {
+                working: mobileStructuredAgentSessionWorking(state) || queueSendsNext,
+                prompt: Boolean(
+                  actionableStructuredApproval(state) || actionableStructuredQuestion(state)
                 ),
-              onError: onSendError,
-              onClearSent,
-              timeoutMs,
-              hostUpdate
-            })
+                background: tasks.show || tasks.isMonitoring,
+                backgroundTasksRunning: tasks.isMonitoring,
+                sending: sendsOut.sending()
+              }
+            },
+            startFailures: () => agentSessionVisibleFailureFacts(stateRef.current.items),
+            waitsInLine: (command) =>
+              command === 'compact' &&
+              commandsWait &&
+              !pendingPromptsAllUnanswerableHere(
+                selectAgentSessionCurrentRequests(stateRef.current)
+              ),
+            onError: onSendError,
+            onClearSent,
+            timeoutMs,
+            hostUpdate
+          })
       if (commandOutcome !== null) {
         return commandOutcome
       }

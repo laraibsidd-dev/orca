@@ -94,30 +94,15 @@ function sessionScopedPermission(suggestion: PermissionUpdate): PermissionUpdate
   return { ...suggestion, destination: 'session' }
 }
 
-function denyMessage(prompt: ClaudePendingPrompt, feedback: string | undefined): string {
-  const plan = prompt.subject?.kind === 'plan'
-  if (feedback !== undefined) {
-    return plan
-      ? `The user asked you to keep planning and said:\n${feedback}`
-      : `The user denied this action and said:\n${feedback}`
-  }
-  return plan
-    ? 'The user asked you to keep planning. Revise the plan and call ExitPlanMode again.'
-    : 'User denied this action.'
-}
-
 function approvalResponse(
   prompt: ClaudePendingPrompt,
   optionId: string,
-  feedback: string | undefined
+  feedback?: string
 ): PermissionResult {
   if (!isClaudeApprovalDecision(optionId)) {
     throw new Error(`${optionId} is not a Claude approval decision`)
   }
   const decision = optionId
-  if (feedback !== undefined && decision !== 'deny') {
-    throw new Error(`Claude prompt ${prompt.promptKey} takes words only with deny`)
-  }
   if (decision === 'allow' || decision === 'allowForSession') {
     return {
       behavior: 'allow',
@@ -133,9 +118,15 @@ function approvalResponse(
   if (decision === 'cancel') {
     return claudePromptDismissal(prompt)
   }
+  const plan = prompt.subject?.kind === 'plan'
   return {
     behavior: 'deny',
-    message: denyMessage(prompt, feedback),
+    message:
+      feedback !== undefined
+        ? `The user ${plan ? 'asked you to keep planning' : 'denied this action'} and said:\n${feedback}`
+        : plan
+          ? 'The user asked you to keep planning. Revise the plan and call ExitPlanMode again.'
+          : 'User denied this action.',
     toolUseID: prompt.toolUseId
   }
 }

@@ -20,8 +20,7 @@ export type AgentSessionQuestionAnswer = {
   other?: string
 }
 
-/** What a client chose on a prompt: a decision id for an approval, per-question answers for a question.
- *  `feedback`: the person's words with a decline, on an approval marked `declineFeedback`. */
+/** What a client chose on a prompt: a decision id for an approval, per-question answers for a question. */
 export type AgentSessionPromptResponse =
   | { kind: 'option'; optionId: string; feedback?: string }
   | { kind: 'answers'; answers: AgentSessionQuestionAnswer[] }
