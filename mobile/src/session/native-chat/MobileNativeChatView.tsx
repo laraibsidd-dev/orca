@@ -144,7 +144,7 @@ export function MobileNativeChatView({
   workerApprovals,
   promptKey,
   onRespondPermission,
-  onDeclineWordsLeft,
+  declineWordsDestination,
   composerTray: { content: trayContent, composerInputRef: inputRef, ...tray } = NO_COMPOSER_TRAY,
   onOpenFile,
   keyboardInset = 0
@@ -330,7 +330,7 @@ export function MobileNativeChatView({
         {...{ onCancelAsk, onCancelPrompt, onCollapseAsk }}
         requiresTerminal={askRequiresTerminal}
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
-        {...{ onAnswerInTerminal, notice, onDeclineWordsLeft }}
+        {...{ onAnswerInTerminal, notice, declineWordsDestination }}
         collapsedPrompt={collapsed}
       />
       <View style={promptOwnsInput ? styles.hidden : undefined}>

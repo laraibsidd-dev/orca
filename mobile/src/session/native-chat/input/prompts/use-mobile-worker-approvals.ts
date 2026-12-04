@@ -31,16 +31,13 @@ export type MobileWorkerApprovals = {
   /** Closed ones, for their lines in the transcript; the same array until one changes. */
   receipts: readonly MobileWorkerApproval[]
   /** Resolves once the host took the answer; a prompt that closed meanwhile leaves on its own. */
-  /** `reason`: the person's words with a deny, which the worker gets as its reason. */
-  answer: (
-    entry: MobileWorkerApproval,
-    decision: WorkerApprovalDecision,
-    reason?: string
-  ) => Promise<boolean>
+  answer: (entry: MobileWorkerApproval, decision: WorkerApprovalDecision) => Promise<boolean>
   /** Asks from paired servers' agents to this chat's agent, answered in the same card slot. */
   pairedServerAsks?: MobilePairedServerAsks
 }
 
+// The person's own Deny: the worker gets this, word for word where its agent takes a message.
+const OWNER_DENY_REASON = 'Denied by the owner.'
 // Claude decides on its own once its countdown runs out; the host's closing report can lag it.
 const LAPSE_GRACE_MS = 15_000
 // The answer is the host's (`orchestration.approvalAnswer` is an orchestration write).
@@ -179,11 +176,7 @@ export function useMobileWorkerApprovals({
   }, [nextLapse])
 
   const answer = useCallback(
-    async (
-      entry: MobileWorkerApproval,
-      decision: WorkerApprovalDecision,
-      reason?: string
-    ): Promise<boolean> => {
+    async (entry: MobileWorkerApproval, decision: WorkerApprovalDecision): Promise<boolean> => {
       if (!client) {
         return false
       }
@@ -195,8 +188,7 @@ export function useMobileWorkerApprovals({
               dispatch: entry.approval.worker.dispatchId,
               prompt: entry.approval.approvalId,
               decision,
-              // Without words the host's own deny reason goes.
-              ...(decision === 'deny' && reason?.trim() ? { reason: reason.trim() } : {})
+              ...(decision === 'deny' ? { reason: OWNER_DENY_REASON } : {})
             },
             ANSWER_OPTIONS
           )

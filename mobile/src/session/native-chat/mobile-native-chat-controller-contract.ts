@@ -109,8 +109,8 @@ export type MobileNativeChatController = {
   }) => Promise<boolean>
   /** `words`: typed on a structured approval card, sent with its decline. */
   handleNativeChatRespondPermission: (text: string, words?: string) => Promise<boolean>
-  /** Words left on an approval card that closed without sending them. */
-  handBackNativeChatDeclineWords?: (words: string) => void
+  /** Where an approval card's unsent words go when it closes, captured when it opens. */
+  nativeChatDeclineWordsDestination?: () => (words: string) => void
   handleNativeChatStop: () => void
   nativeChatQueued: MobileStructuredQueuedMessageControls
   nativeChatBackgroundTasks: MobileStructuredBackgroundTasks | null

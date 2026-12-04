@@ -1,3 +1,4 @@
+import type { MobileComposerWriter } from '../composer/drafts/mobile-native-chat-draft-store'
 import type { MobileSessionItemLink } from '../../mobile-session-item-target'
 import type { AgentSessionSlashCommand } from '../../../../../src/shared/agent-session/agent-session-wire'
 import type { NativeChatSendFollowUp } from '../../../../../src/shared/native-chat/input/composer/native-chat-follow-up-behavior'
@@ -73,8 +74,8 @@ export type StructuredMobileSession = Omit<
     question: MobileChatQuestion | null
     /** `words`: typed on the card, sent with its decline. */
     respondPermission: (optionId: string, words?: string) => Promise<boolean>
-    /** Words left on a card that closed without sending them go to the composer. */
-    handBackDeclineWords: (words: string) => void
+    /** Where a card's unsent words go when it closes, captured when the card opens. */
+    declineWordsDestination: () => (words: string) => void
     respondQuestion: (answer: string, prompt?: MobileChatQuestion['prompt']) => Promise<boolean>
     cancelPrompt: (prompt?: { itemId: string; expectedRevision: number }) => Promise<boolean>
     queued: MobileStructuredQueuedMessageControls
@@ -115,7 +116,7 @@ export type MobileStructuredAgentSessionArgs = {
   onCommandsChanged?: () => void
   sessionCommands?: readonly AgentSessionSlashCommand[]
   composerScopeKey?: string | null
-  appendComposerText?: (text: string) => boolean
+  appendComposerText?: MobileComposerWriter
   onQueuedEditNotice?: (message: string) => void
   onSendError: MobileNativeChatSendErrorReporter
   // Accepted queued actions retire the route’s failure banner.

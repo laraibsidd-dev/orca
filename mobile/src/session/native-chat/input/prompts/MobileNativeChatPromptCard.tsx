@@ -44,7 +44,7 @@ export function MobileNativeChatPromptCard({
   collapsedPrompt,
   permission,
   onRespondPermission,
-  onDeclineWordsLeft,
+  declineWordsDestination,
   question,
   onAnswerQuestion,
   notice,
@@ -73,8 +73,8 @@ export function MobileNativeChatPromptCard({
   permission?: MobileChatPermission | null
   /** `words`: typed on a structured approval card, sent with its decline. */
   onRespondPermission?: (send: string, words?: string) => Promise<boolean>
-  /** Words left on an approval card that closed without sending them. */
-  onDeclineWordsLeft?: (words: string) => void
+  /** Where an approval card's unsent words go when it closes, captured when it opens. */
+  declineWordsDestination?: () => (words: string) => void
   question?: MobileChatQuestion | null
   onAnswerQuestion?: (text: string, prompt?: MobileChatQuestion['prompt']) => Promise<boolean>
   /** Why the last answer didn't go, shown on the card that sent it. */
@@ -118,15 +118,8 @@ export function MobileNativeChatPromptCard({
         onRespond={async (send, words) => (await onRespondPermission?.(send, words)) ?? false}
         onCancel={onCancelPrompt}
         declineWords={
-          permission.declineWords && onDeclineWordsLeft
-            ? {
-                ...permission.declineWords,
-                onLeft: (words) => {
-                  if (words.trim()) {
-                    onDeclineWordsLeft(words)
-                  }
-                }
-              }
+          permission.declineWords && declineWordsDestination
+            ? { ...permission.declineWords, destination: declineWordsDestination }
             : undefined
         }
         onCollapse={onCollapsePrompt}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MessageBox } from '../../../../components/composer-input/MessageBox'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { spacing } from '../../../../theme/mobile-theme'
+import { APPROVAL_DECLINE_WORDS_MAX_LENGTH } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-approval-decline'
 
 /** A reply field on an approval card: its words go with the decline option `send`. */
 export type MobileNativeChatPermissionDeclineWords = {
@@ -9,12 +10,8 @@ export type MobileNativeChatPermissionDeclineWords = {
   agentLabel: string
   /** `send` stops the turn, and the words start the next one. */
   stops?: boolean
-  /** Words the card opens with: what it held when it last closed. */
-  initial?: string
-  /** Words left on a card that closed without sending them. */
-  onLeft: (words: string) => void
-  /** The most the answer's channel carries. */
-  maxLength?: number
+  /** Where unsent words go when the card closes: this chat's composer. */
+  destination: () => (words: string) => void
 }
 
 /** The card's reply field and what it does to the decline: with words typed, the decline reads
@@ -41,11 +38,27 @@ export function useMobileNativeChatPermissionDeclineWords({
   field: React.JSX.Element | null
 } {
   const t = useMobileTranslation()
-  const [words, setWords] = useState(declineWords?.initial ?? '')
-  const left = useRef({ words, onLeft: declineWords?.onLeft })
-  left.current = { words, onLeft: declineWords?.onLeft }
+  const [words, setWords] = useState('')
+  // Captured as the card opens, so words never land in a chat switched to since.
+  const [handBack] = useState(() => {
+    const destination = declineWords?.destination()
+    return (text: string) => {
+      if (text.trim()) {
+        destination?.(text)
+      }
+    }
+  })
+  const left = useRef({ words, open: true })
+  left.current.words = words
   // A card that closes (answered elsewhere, or the chat left) hands its unsent words on.
-  useEffect(() => () => left.current.onLeft?.(left.current.words), [])
+  useEffect(() => {
+    const card = left.current
+    card.open = true
+    return () => {
+      card.open = false
+      handBack(card.words)
+    }
+  }, [handBack])
   const withWords = declineWords !== undefined && offered && words.trim() !== ''
   const sendLabel = declineWords?.stops
     ? t('chat.permission.stopAndSend', 'Stop and send')
@@ -57,8 +70,10 @@ export function useMobileNativeChatPermissionDeclineWords({
     setWords('')
     void run(option, async () => {
       const accepted = await onRespond(option, sent)
-      if (!accepted) {
+      if (!accepted && left.current.open) {
         setWords((current) => current || sent)
+      } else if (!accepted) {
+        handBack(sent)
       }
       return accepted
     })
@@ -74,7 +89,7 @@ export function useMobileNativeChatPermissionDeclineWords({
           style={{ marginTop: spacing.sm }}
           value={words}
           onChangeText={setWords}
-          maxLength={declineWords.maxLength}
+          maxLength={APPROVAL_DECLINE_WORDS_MAX_LENGTH}
           placeholder={
             plan
               ? t('chat.permission.declineWordsPlan', 'Or tell {{agent}} what to change', agent)

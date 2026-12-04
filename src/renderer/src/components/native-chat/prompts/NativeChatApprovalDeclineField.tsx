@@ -1,32 +1,46 @@
-import type { RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { replacesComposerMidDraft } from './native-chat-prompt-card-draft-handoff'
 import { Pencil } from 'lucide-react'
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import { cn } from '@/lib/class-names'
+import { APPROVAL_DECLINE_WORDS_MAX_LENGTH } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-decline'
 
 /** Words typed on an approval card, sent with its decline to the agent that asked. */
 export type NativeChatApprovalDeclineWords = {
   /** The decline option the words go with. */
   optionId: string
-  /** That option stops the turn, and the words start the next one. */
-  stops?: boolean
   value: string
   onChange: (value: string) => void
   onSend: () => void
   agentLabel: string
-  /** The most the answer's channel carries. */
-  maxLength?: number
 }
 
-/** A key that types a character into a field, not a shortcut or a button's Space. */
-export function typesIntoField(event: React.KeyboardEvent): boolean {
-  return (
-    event.key.length === 1 &&
-    event.key !== ' ' &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey &&
-    !event.nativeEvent.isComposing
-  )
+/** Typing on the card starts the reply: a character key moves focus into the field, which takes
+ *  that key. Not on a card that replaced a draft being typed, whose next keys and Enter were meant
+ *  for the message; there the field is clicked into. */
+export function useDeclineFieldTyping(
+  cardRef: RefObject<HTMLElement | null>,
+  fieldRef: RefObject<HTMLTextAreaElement | null>
+): (event: React.KeyboardEvent) => boolean {
+  const arrivedMidDraft = useRef(false)
+  useLayoutEffect(() => {
+    arrivedMidDraft.current = cardRef.current !== null && replacesComposerMidDraft(cardRef.current)
+  }, [cardRef])
+  return (event) => {
+    const typed =
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.nativeEvent.isComposing &&
+      !(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)
+    if (!typed || arrivedMidDraft.current || !fieldRef.current) {
+      return false
+    }
+    fieldRef.current.focus()
+    return true
+  }
 }
 
 export function NativeChatApprovalDeclineField({
@@ -59,7 +73,7 @@ export function NativeChatApprovalDeclineField({
         aria-label={placeholder}
         disabled={disabled}
         value={words.value}
-        maxLength={words.maxLength}
+        maxLength={APPROVAL_DECLINE_WORDS_MAX_LENGTH}
         onChange={(event) => words.onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey) {

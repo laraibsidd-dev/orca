@@ -108,20 +108,19 @@ export function antigravityApprovalPayload(
   return redactWorkerApprovalPayload(outcome ? closedApproval(open, outcome) : open)
 }
 
-/** The outcome of a chat prompt Orca answered: its reason is told only when it reached the worker,
- *  with the deny or as mail. */
+/** The outcome of a chat prompt Orca answered: its reason is told only when it went to the worker
+ *  as mail. */
 export function chatAnswerOutcome(input: {
   by: WorkerApprovalAnswerer
   decision: WorkerApprovalDecision
   reason: string | null
   reasonMailed: boolean
-  reasonDelivered: boolean
 }): WorkerApprovalOutcome {
   return {
     by: input.by,
     decision: input.decision,
-    reason: input.reasonMailed || input.reasonDelivered ? input.reason : null,
-    reasonDelivered: input.reasonDelivered
+    reason: input.reasonMailed ? input.reason : null,
+    reasonDelivered: false
   }
 }
 

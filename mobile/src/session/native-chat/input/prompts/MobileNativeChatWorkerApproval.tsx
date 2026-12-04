@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react'
+import { useContext, useState } from 'react'
 import { Text, View } from 'react-native'
 import { Timer } from 'lucide-react-native'
 import { approvalRecordTool } from '../../../../../../src/shared/agent-session/requests/prompts/agent-session-approval-tool'
@@ -14,7 +14,6 @@ import type { MobileWorkerApproval, MobileWorkerApprovals } from './use-mobile-w
 import { pairedServerAskSlot } from './MobilePairedServerAsk'
 import { useMobilePromptTypingDeferral } from './use-mobile-prompt-typing-deferral'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
-import { APPROVAL_REASON_MAX_CHARS } from '../../../../../../src/shared/rpc-contract/orchestration/orchestration-approval-answer-params'
 
 /** A coordinator's oldest open worker prompt, on the chat's approval card, while the chat has no
  *  prompt of its own, with how many wait behind it and Claude's countdown; folding it gives the
@@ -28,8 +27,6 @@ export function useMobileNativeChatWorkerApprovalSlot(
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const [folded, setFolded] = useState<string | null>(null)
-  // Words typed on a card that folded, by prompt, for when it opens again.
-  const keptWords = useRef(new Map<string, string>())
   // The chat's own sender opener, as an agent message's name opens its sender.
   const openSender = useContext(MobileAgentMessageOpenContext)
   const entry = chatHasPrompt ? undefined : approvals?.open[0]
@@ -109,27 +106,10 @@ export function useMobileNativeChatWorkerApprovalSlot(
         }
         onOpenWorker={workerOpener(openSender, entry) ?? undefined}
         notice={notice}
-        onRespond={async (send, words) => {
+        onRespond={async (send) => {
           const decision = allowedActions.find((action) => action === send)
-          return decision ? approvals.answer(entry, decision, words) : false
+          return decision ? approvals.answer(entry, decision) : false
         }}
-        declineWords={
-          allowedActions.includes('deny')
-            ? {
-                send: 'deny',
-                agentLabel: entry.worker.label,
-                initial: keptWords.current.get(approvalId),
-                onLeft: (words) => {
-                  if (words.trim()) {
-                    keptWords.current.set(approvalId, words)
-                  } else {
-                    keptWords.current.delete(approvalId)
-                  }
-                },
-                maxLength: APPROVAL_REASON_MAX_CHARS
-              }
-            : undefined
-        }
         onCollapse={() => setFolded(approvalId)}
       />
     )

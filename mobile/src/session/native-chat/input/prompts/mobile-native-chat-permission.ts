@@ -4,5 +4,5 @@ export type MobileChatPermission = ChatApproval & {
   /** Structured prompt identity, present only when the host can cancel it exactly. */
   prompt?: { itemId: string; expectedRevision: number }
   /** The decline option's send that also takes typed words for `agentLabel`. */
-  declineWords?: { send: string; agentLabel: string; stops: boolean }
+  declineWords?: { send: string; agentLabel: string }
 }

@@ -92,7 +92,9 @@ async function resolvedWithSameChoice(
   }
   const { item, prompt } = settled
   const choice = readPromptChoice(prompt, input)
-  return choice?.selectedOptionId === prompt.resolution.selectedOptionId
+  // Another person's different words on the same decline never reached the agent.
+  return choice?.selectedOptionId === prompt.resolution.selectedOptionId &&
+    input.feedback === prompt.resolution.feedback
     ? { itemId: item.itemId, revision: item.revision, resolution: prompt.resolution }
     : null
 }

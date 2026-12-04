@@ -25,7 +25,7 @@ import { useApprovalCardFrameClasses } from './native-chat-approval-card-frame'
 import { useNativeChatDockRefit } from '../pane/dock/use-native-chat-dock-fit'
 import { NativeChatUrlTarget } from './NativeChatUrlRequest'
 import {
-  typesIntoField,
+  useDeclineFieldTyping,
   type NativeChatApprovalDeclineWords
 } from './NativeChatApprovalDeclineField'
 import { NativeChatApprovalActions } from './NativeChatApprovalActions'
@@ -85,6 +85,7 @@ export function NativeChatApprovalCard({
   const t = useTranslate()
   const cardRef = useRef<HTMLDivElement>(null)
   const declineFieldRef = useRef<HTMLTextAreaElement>(null)
+  const typeIntoDeclineField = useDeclineFieldTyping(cardRef, declineFieldRef)
   const contentId = useId()
   const contentRef = useRef<HTMLDivElement>(null)
   const neededPath = approvalBlockedPathToShow(approval)
@@ -164,14 +165,7 @@ export function NativeChatApprovalCard({
                   answer.focus()
                   return
                 }
-                // Typing on the card starts the reply; the focus move takes this key's character.
-                if (
-                  declineWords &&
-                  typesIntoField(event) &&
-                  !(event.target instanceof HTMLTextAreaElement) &&
-                  !(event.target instanceof HTMLInputElement)
-                ) {
-                  declineFieldRef.current?.focus()
+                if (declineWords && typeIntoDeclineField(event)) {
                   return
                 }
                 if (event.key === 'Escape' && !event.nativeEvent.isComposing && escape) {

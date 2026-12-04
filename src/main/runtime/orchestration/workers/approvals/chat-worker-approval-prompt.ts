@@ -57,7 +57,7 @@ export function chatApprovalCloseOutcome(
 }
 
 export type ChatWorkerApprovalAnswer =
-  | { ok: true; prompt: ChatWorkerPrompt; optionLabel: string; reasonDelivered: boolean }
+  | { ok: true; prompt: ChatWorkerPrompt; optionLabel: string }
   | {
       ok: false
       code:
@@ -81,8 +81,6 @@ export async function answerChatWorkerApproval(input: {
   decision: WorkerApprovalDecision
   /** An agent answers for the coordinator: the agent's person-only prompts stay with the person. */
   byAgent?: boolean
-  /** Goes with a deny as the agent's reason where its prompt takes words. */
-  reason?: string
   readPrompt?: ChatWorkerPromptReader
 }): Promise<ChatWorkerApprovalAnswer> {
   const { sessionId, approvalId, decision } = input
@@ -126,30 +124,20 @@ export async function answerChatWorkerApproval(input: {
   // The worker's chat names who answered: the coordinator, or a person in its chat.
   const callerKey = `${input.byAgent ? ORCHESTRATION_COORDINATOR_APPROVAL_CALLER_PREFIX : ORCHESTRATION_PERSON_APPROVAL_CALLER_PREFIX}${input.dispatchId}`
   const { resolution } = prompt.body
-  const feedback =
-    decision === 'deny' && prompt.body.declineFeedback && input.reason?.trim()
-      ? input.reason
-      : undefined
-  const reasonDelivered = feedback !== undefined
   // A retry of this Dispatch's own answer: the same receipt, and no second effect.
   if (
     resolution.state === 'resolved' &&
     resolution.resolvedBy === callerKey &&
     resolution.selectedOptionId === option.id
   ) {
-    return { ok: true, prompt, optionLabel: option.label, reasonDelivered }
+    return { ok: true, prompt, optionLabel: option.label }
   }
   const host = getStructuredAgentSessionHost()
   const fence = host?.deps.store.getConversation(sessionId)?.currentFence
   if (resolution.state !== 'pending' || !host || fence === undefined) {
     return notOpen
   }
-  const fields = {
-    itemId: approvalId,
-    expectedRevision: prompt.revision,
-    optionId: option.id,
-    ...(feedback !== undefined ? { feedback } : {})
-  }
+  const fields = { itemId: approvalId, expectedRevision: prompt.revision, optionId: option.id }
   const result = await host.respondToPrompt(
     { callerKey },
     {
@@ -182,5 +170,5 @@ export async function answerChatWorkerApproval(input: {
   if (result.value.resolution.resolvedBy !== callerKey) {
     return notOpen
   }
-  return { ok: true, prompt, optionLabel: option.label, reasonDelivered }
+  return { ok: true, prompt, optionLabel: option.label }
 }
