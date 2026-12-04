@@ -43,17 +43,16 @@ export abstract class RuntimeTerminalWorkerModelWait extends RuntimePtyExitWorke
       looks.push(this.readLiveTerminalLogicalScreenLines(ptyId))
     }
     const [first, middle, after] = looks
+    // A hook or relay reconnect during the look restarted the stopwatch.
+    if (!wait.stillWaiting()) {
+      return true
+    }
     // An unreadable screen (a pending hydration) proves nothing either way: look again next time.
     if (!first || !middle || !after) {
       return true
     }
     if (grew(first, middle) && grew(middle, after)) {
       this.clearObservedTerminalStall(handle, paneKey, wait)
-      return true
-    }
-    // A hook during the look (a tool call that just arrived) restarted the stopwatch, and a turn
-    // Claude shows as done waits on nothing.
-    if (!wait.stillWaiting()) {
       return true
     }
     if (
