@@ -160,7 +160,6 @@ function ApprovalRecord({
       {row}
       <Text
         selectable
-        numberOfLines={6}
         style={[styles.receipt, styles.answer, scaledType(typography.metaSize, fontScale)]}
       >
         {said}

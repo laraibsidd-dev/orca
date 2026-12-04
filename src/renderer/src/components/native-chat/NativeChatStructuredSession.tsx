@@ -8,7 +8,6 @@ import { useNativeChatStructuredPaneNotices } from '@/components/native-chat/mes
 import { useNativeChatSessionSwapState } from './pane/ownership/use-native-chat-session-swap-state'
 import { useStructuredChatLiveSession } from './session/structured/use-structured-chat-live-session'
 import { NativeChatStructuredPromptCard } from './prompts/NativeChatStructuredPromptCard'
-import { useNativeChatApprovalDeclineWords } from './prompts/use-native-chat-approval-decline-words'
 import { NativeChatHistoryPlaceholder } from './host-access/NativeChatHistoryPlaceholder'
 import { NativeChatSubagentTranscripts } from './subagents/NativeChatSubagentTranscripts'
 import { NativeChatSubagentSheetLayer } from './subagents/NativeChatSubagentSheetLayer'
@@ -197,12 +196,6 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     reveal: submits,
     sendBlockedReason: hostSendGate.sendBlockedReason ?? install.sendBlockedReason
   })
-  const declineWords = useNativeChatApprovalDeclineWords(prompt, controller.prompts, {
-    respond: promptResponse.respond,
-    send: transport.send,
-    sessionId: props.sessionId,
-    agentLabel
-  })
   const continuation = useNativeChatInterruptedContinuation({
     ...controller,
     target: props.target,
@@ -354,7 +347,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   key={prompt ? `${prompt.itemId}:${prompt.revision}` : undefined}
                   prompt={prompt}
                   promptResponse={promptResponse}
-                  declineWords={declineWords}
+                  declineReply={{ send: transport.send, sessionId: props.sessionId, agentLabel }}
                   onCancel={() => cancelStructuredPrompt(controller, prompt)}
                   shouldFocus={!promptsUnanswerable && props.isVisible && props.isFocusedGroup}
                   answerInputRef={questionAnswerInputRef}

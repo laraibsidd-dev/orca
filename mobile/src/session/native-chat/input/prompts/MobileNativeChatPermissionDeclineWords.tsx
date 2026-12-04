@@ -8,10 +8,6 @@ import { APPROVAL_DECLINE_WORDS_MAX_LENGTH } from '../../../../../../src/shared/
 export type MobileNativeChatPermissionDeclineWords = {
   send: string
   agentLabel: string
-  /** `send` stops the turn, and the words start the next one. */
-  stops?: boolean
-  /** Where unsent words go when the card closes: this chat's composer. */
-  destination: () => (words: string) => void
 }
 
 /** The card's reply field and what it does to the decline: with words typed, the decline reads
@@ -39,41 +35,25 @@ export function useMobileNativeChatPermissionDeclineWords({
 } {
   const t = useMobileTranslation()
   const [words, setWords] = useState('')
-  // Captured as the card opens, so words never land in a chat switched to since.
-  const [handBack] = useState(() => {
-    const destination = declineWords?.destination()
-    return (text: string) => {
-      if (text.trim()) {
-        destination?.(text)
-      }
-    }
-  })
-  const left = useRef({ words, open: true })
-  left.current.words = words
-  // A card that closes (answered elsewhere, or the chat left) hands its unsent words on.
+  // A refusal after the card closed (answered elsewhere) has nowhere to return the words.
+  const open = useRef(true)
   useEffect(() => {
-    const card = left.current
-    card.open = true
+    open.current = true
     return () => {
-      card.open = false
-      handBack(card.words)
+      open.current = false
     }
-  }, [handBack])
+  }, [])
   const withWords = declineWords !== undefined && offered && words.trim() !== ''
-  const sendLabel = declineWords?.stops
-    ? t('chat.permission.stopAndSend', 'Stop and send')
-    : plan
-      ? t('chat.permission.sendAndKeepPlanning', 'Send and keep planning')
-      : t('chat.permission.denyAndSend', 'Deny and send')
+  const sendLabel = plan
+    ? t('chat.permission.sendAndKeepPlanning', 'Send and keep planning')
+    : t('chat.permission.denyAndSend', 'Deny and send')
   const send = (option: string): void => {
     const sent = words
     setWords('')
     void run(option, async () => {
       const accepted = await onRespond(option, sent)
-      if (!accepted && left.current.open) {
+      if (!accepted && open.current) {
         setWords((current) => current || sent)
-      } else if (!accepted) {
-        handBack(sent)
       }
       return accepted
     })

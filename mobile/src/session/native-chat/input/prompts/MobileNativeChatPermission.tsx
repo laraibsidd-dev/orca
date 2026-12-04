@@ -140,6 +140,8 @@ function MobileNativeChatPermissionImpl({
         contentContainerStyle={styles.answers}
         onContentSizeChange={answersFloor.onAnswersSize}
         nestedScrollEnabled
+        // The reply field's Send works on the first tap with the keyboard up.
+        keyboardShouldPersistTaps="handled"
       >
         {permission.options.length > 0 || onAnswerInTerminal ? (
           <ListGroup style={askStyles.group}>

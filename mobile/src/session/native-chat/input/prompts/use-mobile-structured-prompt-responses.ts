@@ -56,9 +56,6 @@ export function useMobileStructuredPromptResponses(args: {
   /** `words`: typed on the card, sent with its decline. */
   respondPermission: (optionId: string, words?: string) => Promise<boolean>
   respondQuestion: (answer: string, rendered?: MobileChatQuestion['prompt']) => Promise<boolean>
-  /** Where a card's unsent words go when it closes: this chat's composer, captured now so a
-   *  later switch to another chat can't take them. */
-  declineWordsDestination: () => (words: string) => void
 } {
   const {
     approvalItemId,
@@ -195,24 +192,20 @@ export function useMobileStructuredPromptResponses(args: {
         'feedback' in decline ? decline.feedback : undefined,
         approval
       )
-      // Not sent: the words return to this chat's composer rather than vanish with the card.
-      if (
-        declined &&
-        'followUp' in decline &&
-        (await composer?.send(decline.followUp, undefined, undefined, undefined, undefined, {
-          message: true
-        })) === 'rejected'
-      ) {
-        handBack?.(decline.followUp)
+      if (declined && 'followUp' in decline) {
+        // Left running: the accepted decline clears notices, which must not take this send's.
+        void composer
+          ?.send(decline.followUp, undefined, undefined, undefined, undefined, { message: true })
+          .then((outcome) => {
+            // Not sent: the words return to this chat's composer rather than vanish with the card.
+            if (outcome === 'rejected') {
+              handBack?.(decline.followUp)
+            }
+          })
       }
       return declined
     },
     [approvalItemId, composer, respondOption, stateRef]
   )
-  const append = composer?.append
-  const declineWordsDestination = useCallback(() => {
-    const handBack = append?.captureOrigin?.() ?? append
-    return (words: string) => void handBack?.(words)
-  }, [append])
-  return { respondPermission, respondQuestion, declineWordsDestination }
+  return { respondPermission, respondQuestion }
 }

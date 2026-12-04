@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import {
   approvalDeclineOptionId,
   approvalDeclineWithWords
@@ -11,47 +10,28 @@ import type { useStructuredPromptResponseHold } from './use-structured-prompt-re
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 import { structuredAgentSessionDraftScopeKey } from '../drafts/native-chat-draft-scope'
 
-type DeclineWords = { itemId: string; text: string } | null
+/** Where the open approval's words go: the chat's agent, its session and its send. */
+export type NativeChatApprovalDeclineReply = {
+  send: NativeChatStructuredComposerTransport['send']
+  sessionId: string
+  agentLabel: string
+}
 
-/** The words typed on the chat's open approval, one request at a time, kept with the tab. A
- *  decline carries them to the agent where it takes them, otherwise the decline goes first and the
- *  words follow as the next message. Words left on a request that closed elsewhere, even while
- *  the view was released, move to the composer. */
+/** The words typed on the chat's open approval, kept with the tab for one request at a time. A
+ *  decline carries them to the agent where it takes them, otherwise the decline goes first and
+ *  the words follow as the next message. */
 export function useNativeChatApprovalDeclineWords(
   prompt: StructuredPromptItem | null,
-  prompts: readonly StructuredPromptItem[],
-  {
-    respond,
-    send,
-    sessionId,
-    agentLabel
-  }: {
-    respond: ReturnType<typeof useStructuredPromptResponseHold>['respond']
-    send: NativeChatStructuredComposerTransport['send']
-    sessionId: string
-    agentLabel: string
-  }
+  respond: ReturnType<typeof useStructuredPromptResponseHold>['respond'],
+  reply: NativeChatApprovalDeclineReply | undefined
 ): NativeChatApprovalDeclineWords | undefined {
-  const composerScopeKey = structuredAgentSessionDraftScopeKey(sessionId)
-  const [words, setWords] = useNativeChatViewState<DeclineWords>('decline-words', null)
-  const promptsRef = useRef(prompts)
-  promptsRef.current = prompts
-  const handBack = (text: string): void => {
-    if (text.trim()) {
-      appendNativeChatDraftCache(composerScopeKey, text)
-    }
-  }
-  useEffect(() => {
-    if (words && !prompts.some((item) => item.itemId === words.itemId)) {
-      setWords(null)
-      if (words.text.trim()) {
-        appendNativeChatDraftCache(composerScopeKey, words.text)
-      }
-    }
-  }, [words, prompts, setWords, composerScopeKey])
+  const [words, setWords] = useNativeChatViewState<{ itemId: string; text: string } | null>(
+    'decline-words',
+    null
+  )
   const approval = prompt?.body.kind === 'approval' ? prompt : null
-  const optionId = approval ? approvalDeclineOptionId(approval.body) : null
-  if (!approval || optionId === null) {
+  const optionId = approval && reply ? approvalDeclineOptionId(approval.body) : null
+  if (!approval || !reply || optionId === null) {
     return undefined
   }
   const { itemId, body } = approval
@@ -59,14 +39,8 @@ export function useNativeChatApprovalDeclineWords(
   return {
     optionId,
     value,
-    onChange: (text) => {
-      // Words still held for another request go to the composer rather than being replaced.
-      if (words && words.itemId !== itemId) {
-        handBack(words.text)
-      }
-      setWords(text ? { itemId, text } : null)
-    },
-    agentLabel,
+    onChange: (text) => setWords(text ? { itemId, text } : null),
+    agentLabel: reply.agentLabel,
     onSend: () => {
       const decline = approvalDeclineWithWords(body, value)
       if (!decline) {
@@ -74,13 +48,8 @@ export function useNativeChatApprovalDeclineWords(
       }
       // Cleared first: the request can leave the list before its answer returns.
       setWords(null)
-      const refused = (): void => {
-        if (promptsRef.current.some((item) => item.itemId === itemId)) {
-          setWords((current) => current ?? { itemId, text: value })
-        } else {
-          handBack(value)
-        }
-      }
+      // Refused (answered elsewhere meanwhile): the words return to the card while it's open.
+      const refused = (): void => setWords((current) => current ?? { itemId, text: value })
       void respond(approval, {
         kind: 'option',
         optionId: decline.optionId,
@@ -88,8 +57,9 @@ export function useNativeChatApprovalDeclineWords(
       }).then(async (result) => {
         if (result === null) {
           refused()
-        } else if ('followUp' in decline && (await send(decline.followUp, [])) === false) {
-          handBack(value)
+        } else if ('followUp' in decline && (await reply.send(decline.followUp, [])) === false) {
+          // Declined but not sent: the words wait in the chat's composer.
+          appendNativeChatDraftCache(structuredAgentSessionDraftScopeKey(reply.sessionId), value)
         }
       }, refused)
     }

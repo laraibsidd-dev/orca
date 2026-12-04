@@ -141,14 +141,14 @@ export function projectStructuredPermission(
       revision: prompt.revision,
       optionId
     })
-  const declineId = approvalDeclineOptionId(prompt.body)
-  const agentLabel = agent ? (tuiAgentDisplayName(agent) ?? agent) : null
+  // Only a chat's own card offers the reply field, which names its agent.
+  const declineId = agent ? approvalDeclineOptionId(prompt.body) : null
   return {
     ...approval,
     prompt: { itemId: prompt.itemId, expectedRevision: prompt.revision },
     options: approval.options.map((option) => ({ ...option, send: send(option.send) })),
-    ...(agentLabel && declineId !== null
-      ? { declineWords: { send: send(declineId), agentLabel } }
+    ...(agent && declineId !== null
+      ? { declineWords: { send: send(declineId), agentLabel: tuiAgentDisplayName(agent) ?? agent } }
       : {})
   }
 }
