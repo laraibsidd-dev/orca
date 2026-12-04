@@ -17,8 +17,10 @@ export const AGENT_JOURNAL_APPROVAL_SUBJECT_KINDS = knownTags(KnownApprovalSubje
  *  (agent-session-approval-subject.ts). */
 export const AgentJournalApprovalSubjectSchema = openDiscriminatedUnion(KnownApprovalSubject)
 
-export const AgentJournalApprovalMatchedAskRuleSchema = z.object({
-  source: z.string(),
-  toolName: z.string(),
-  ruleContent: z.string().optional()
-})
+export const AgentJournalApprovalMatchedAskRuleSchema = lazyZodSchema(() =>
+  z.object({
+    source: z.string(),
+    toolName: z.string(),
+    ruleContent: z.string().optional()
+  })
+)
